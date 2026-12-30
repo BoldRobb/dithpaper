@@ -17,7 +17,7 @@ dithpaper-paint = { path = "crates/paint" }
 dithpaper-engine = { path = "crates/engine" }
 dithpaper-platform = { path = "crates/platform" }
 serde = { version = "1", features = ["derive"] }
-toml = "0.9"
+toml = "1.2"
 windows-numerics = "0.3"
 windows-core = "=0.62.2"
 windows-future = "0.3"
