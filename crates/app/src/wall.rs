@@ -6,7 +6,7 @@ use dithpaper_core::config::{Config, Pause};
 use dithpaper_core::wallpaper::Wallpaper;
 use dithpaper_engine::media::{self, Loaded, Media};
 use dithpaper_engine::{moves, Canvas, Gpu};
-use dithpaper_platform::desktop::{self, Host};
+use dithpaper_platform::desktop::{self, Host, Watch};
 use dithpaper_platform::ear::{Sound, WALL};
 use dithpaper_platform::screens::{covered, Over, Screen};
 use dithpaper_platform::util;
@@ -108,7 +108,7 @@ struct Desk {
     sound: Arc<Sound>,
     cfg: Config,
     gpu: Option<Gpu>,
-    host: Option<Host>,
+    host: Option<(Host, Watch)>,
     views: Vec<View>,
     rest: bool,
     battery: bool,
@@ -250,9 +250,10 @@ impl Desk {
             self.views.iter_mut().for_each(|v| (v.window, v.stale) = (None, true));
         }
         if self.host.is_none() {
-            self.host = desktop::host();
+            self.host = desktop::host().map(|h| (h, Watch::new(h)));
         }
-        let (Some(host), Some(gpu)) = (self.host, &self.gpu) else { return false };
+        let (Some((host, _)), Some(gpu)) = (&self.host, &self.gpu) else { return false };
+        let host = *host;
         for v in self.views.iter_mut().filter(|v| v.window.is_none()) {
             let s = &v.show.screen;
             let made = desktop::window(host, s.x, s.y, s.w, s.h).and_then(|h| match chain(gpu, h, s.w as u32, s.h as u32) {
@@ -266,6 +267,14 @@ impl Desk {
                 eprintln!("no window behind the icons: {e}");
             }
             v.window = made.ok();
+        }
+        for v in &self.views {
+            let s = &v.show.screen;
+            if let Some((h, _)) = &v.window {
+                if let Err(e) = desktop::settle(host, *h, s.x, s.y, s.w, s.h) {
+                    eprintln!("cannot put it back in its place: {e}");
+                }
+            }
         }
         self.views.iter().all(|v| v.window.is_some())
     }

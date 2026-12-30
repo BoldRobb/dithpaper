@@ -6,6 +6,7 @@
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Accessibility::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +44,27 @@ pub fn host() -> Option<Host> {
     }
 }
 
+/// Wakes the thread that made it when Explorer moves its desktop. That happens some time after Windows has told everybody
+/// about a new monitor, and takes our windows along to a wrong place.
+pub struct Watch(HWINEVENTHOOK);
+impl Watch {
+    pub fn new(host: Host) -> Watch {
+        unsafe extern "system" fn moved(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {}
+        unsafe {
+            let mut pid = 0;
+            let thread = GetWindowThreadProcessId(host.parent, Some(&mut pid));
+            Watch(SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE, None, Some(moved), pid, thread, WINEVENT_OUTOFCONTEXT))
+        }
+    }
+}
+impl Drop for Watch {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = UnhookWinEvent(self.0);
+        }
+    }
+}
+
 unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match m {
         // Painted by the graphics card alone.
@@ -73,6 +95,77 @@ pub fn place(host: Host, ours: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<(
         SetWindowPos(ours, Some(host.icons.unwrap_or(HWND_TOP)), x - r.left, y - r.top, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW)
     }
 }
+/// Put it back if it is not where it belongs.
+pub fn settle(host: Host, ours: HWND, x: i32, y: i32, w: i32, h: i32) -> Result<()> {
+    let mut r = RECT::default();
+    unsafe { GetWindowRect(ours, &mut r)? };
+    if r == (RECT { left: x, top: y, right: x + w, bottom: y + h }) {
+        return Ok(());
+    }
+    place(host, ours, x, y, w, h)
+}
 pub fn there(h: HWND) -> bool {
     unsafe { IsWindow(Some(h)).as_bool() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+    use windows::Win32::System::Threading::INFINITE;
+
+    fn plain(parent: Option<HWND>, style: WINDOW_STYLE, (x, y, w, h): (i32, i32, i32, i32)) -> HWND {
+        unsafe { CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, w!("STATIC"), None, style, x, y, w, h, parent, None, None, None).unwrap() }
+    }
+
+    /// Two monitors, the second one higher: the desktop begins above the first one, but only after we were told.
+    #[test]
+    fn stays_on_its_monitor_when_the_desktop_moves_later() {
+        let (tell, told) = channel();
+        let (go, wait) = channel();
+        std::thread::spawn(move || unsafe {
+            let desktop = plain(None, WS_POPUP, (0, 0, 1920, 1080));
+            tell.send(desktop.0 as isize).unwrap();
+            let mut m = MSG::default();
+            loop {
+                while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    DispatchMessageW(&m);
+                }
+                if wait.try_recv().is_ok() {
+                    SetWindowPos(desktop, None, 0, -365, 4480, 1445, SWP_NOZORDER | SWP_NOACTIVATE).unwrap();
+                }
+                MsgWaitForMultipleObjectsEx(None, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            }
+        });
+        let host = Host { parent: HWND(told.recv().unwrap() as _), icons: None };
+        let _watch = Watch::new(host);
+        let ours = plain(Some(host.parent), WS_CHILD, (0, 0, 10, 10));
+        place(host, ours, 1920, -365, 2560, 1440).unwrap();
+        let at = || unsafe {
+            let mut r = RECT::default();
+            GetWindowRect(ours, &mut r).unwrap();
+            (r.left, r.top, r.right - r.left, r.bottom - r.top)
+        };
+        assert_eq!(at(), (1920, -365, 2560, 1440));
+
+        unsafe { SetTimer(None, 0, 5000, None) };
+        go.send(()).unwrap();
+        // As the wall does it: sleep until something comes, take it, look.
+        let mut m = MSG::default();
+        loop {
+            unsafe {
+                MsgWaitForMultipleObjectsEx(None, INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                while PeekMessageW(&mut m, None, 0, 0, PM_REMOVE).as_bool() {
+                    assert_ne!(m.message, WM_TIMER, "nobody told us that the desktop has moved");
+                    DispatchMessageW(&m);
+                }
+            }
+            let before = at();
+            settle(host, ours, 1920, -365, 2560, 1440).unwrap();
+            assert_eq!(at(), (1920, -365, 2560, 1440));
+            if before.1 == -730 {
+                return;
+            }
+        }
+    }
 }
