@@ -3,6 +3,7 @@
 //! Explorer makes room there when it is sent a message that has no documentation, the one it uses itself to fade from one
 //! wallpaper to the next. Since build 26100 everything stays inside of `Progman`: the icons are a child of it, and ours goes
 //! right below them. Before that, a second window appears behind the one with the icons, and ours goes into that.
+use std::cell::Cell;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -47,9 +48,18 @@ pub fn host() -> Option<Host> {
 /// Wakes the thread that made it when Explorer moves its desktop. That happens some time after Windows has told everybody
 /// about a new monitor, and takes our windows along to a wrong place.
 pub struct Watch(HWINEVENTHOOK);
+thread_local!(static MOVED: Cell<bool> = const { Cell::new(false) });
 impl Watch {
+    /// Whether it has moved since the last time this was asked.
+    pub fn moved() -> bool {
+        MOVED.take()
+    }
     pub fn new(host: Host) -> Watch {
-        unsafe extern "system" fn moved(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {}
+        unsafe extern "system" fn moved(_: HWINEVENTHOOK, _: u32, _: HWND, object: i32, _: i32, _: u32, _: u32) {
+            if object == OBJID_WINDOW.0 {
+                MOVED.set(true);
+            }
+        }
         unsafe {
             let mut pid = 0;
             let thread = GetWindowThreadProcessId(host.parent, Some(&mut pid));
@@ -159,6 +169,9 @@ mod tests {
                     assert_ne!(m.message, WM_TIMER, "nobody told us that the desktop has moved");
                     DispatchMessageW(&m);
                 }
+            }
+            if !Watch::moved() {
+                continue;
             }
             let before = at();
             settle(host, ours, 1920, -365, 2560, 1440).unwrap();

@@ -89,6 +89,25 @@ impl Wall {
     }
 }
 
+/// When the next frame is due. Whatever else wakes the thread must neither draw one nor put it off, or the picture stutters.
+struct Pace {
+    /// `None`: nothing moves, and the next thing that happens may be a reason to draw.
+    wait: Option<Duration>,
+    due: Instant,
+}
+impl Pace {
+    fn draws(&self, news: bool, now: Instant) -> bool {
+        news || self.wait.is_none() || now >= self.due
+    }
+    /// A frame was begun at `began`, and the one after it is wanted `wait` later.
+    fn next(&mut self, wait: Option<Duration>, news: bool, began: Instant, now: Instant) {
+        let on_time = !news && self.wait.is_some();
+        // Counted from when it was due, so that the time it took to draw does not add up.
+        self.due = (if on_time { self.due } else { began } + wait.unwrap_or_default()).max(now);
+        self.wait = wait;
+    }
+}
+
 /// One screen.
 struct View {
     show: Show,
@@ -123,7 +142,7 @@ impl Desk {
 
     fn run(mut self) {
         let timer = unsafe { CreateWaitableTimerExW(None, None, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS.0) };
-        let mut due = Instant::now();
+        let mut pace = Pace { wait: None, due: Instant::now() };
         loop {
             unsafe {
                 let mut m = MSG::default();
@@ -131,7 +150,12 @@ impl Desk {
                     DispatchMessageW(&m);
                 }
             }
+            if Watch::moved() {
+                self.settle();
+            }
+            let mut news = false;
             while let Ok(o) = self.inbox.try_recv() {
+                news = true;
                 if matches!(o, Order::Quit) {
                     for v in self.views.drain(..) {
                         close(v.window);
@@ -141,24 +165,25 @@ impl Desk {
                 }
                 self.order(o);
             }
-            let wait = self.frame();
-            let now = Instant::now();
+            let began = Instant::now();
+            if pace.draws(news, began) {
+                let wait = self.frame();
+                pace.next(wait, news, began, Instant::now());
+            }
+            let left = pace.due.saturating_duration_since(Instant::now());
             let handles = [HANDLE(self.me.bell.0 as _), timer.as_ref().copied().unwrap_or_default()];
             unsafe {
-                match (wait, &timer) {
-                    (Some(d), Ok(t)) => {
-                        // Counted from the last frame, so that the time it took to draw does not add up.
-                        due = (due + d).max(now);
-                        let ticks = -(due.saturating_duration_since(now).as_nanos() as i64 / 100).max(1);
+                match (pace.wait, &timer) {
+                    (Some(_), Ok(t)) => {
+                        let ticks = -(left.as_nanos() as i64 / 100).max(1);
                         let _ = SetWaitableTimer(*t, &ticks, 0, None, None, false);
                         MsgWaitForMultipleObjectsEx(Some(&handles), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
                     }
-                    (Some(d), Err(_)) => {
-                        MsgWaitForMultipleObjectsEx(Some(&handles[..1]), d.as_millis() as u32, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                    (Some(_), Err(_)) => {
+                        MsgWaitForMultipleObjectsEx(Some(&handles[..1]), left.as_millis() as u32, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
                     }
                     (None, _) => {
                         MsgWaitForMultipleObjectsEx(Some(&handles[..1]), INFINITE, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-                        due = Instant::now();
                     }
                 }
             }
@@ -268,15 +293,18 @@ impl Desk {
             }
             v.window = made.ok();
         }
+        self.views.iter().all(|v| v.window.is_some())
+    }
+    fn settle(&self) {
+        let Some((host, _)) = &self.host else { return };
         for v in &self.views {
             let s = &v.show.screen;
             if let Some((h, _)) = &v.window {
-                if let Err(e) = desktop::settle(host, *h, s.x, s.y, s.w, s.h) {
+                if let Err(e) = desktop::settle(*host, *h, s.x, s.y, s.w, s.h) {
                     eprintln!("cannot put it back in its place: {e}");
                 }
             }
         }
-        self.views.iter().all(|v| v.window.is_some())
     }
 
     /// Draw what has to be drawn, and say how long to wait until the next time; `None`: until something happens.
@@ -383,5 +411,34 @@ fn chain(gpu: &Gpu, h: HWND, w: u32, height: u32) -> Result<IDXGISwapChain1> {
         let c = f.CreateSwapChainForHwnd(&gpu.dev, h, &desc, None, None)?;
         let _ = f.MakeWindowAssociation(h, DXGI_MWA_NO_ALT_ENTER | DXGI_MWA_NO_WINDOW_CHANGES);
         Ok(c)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_do_not_put_off_the_next_frame() {
+        let (t, ms) = (Instant::now(), Duration::from_millis);
+        let mut p = Pace { wait: None, due: t };
+        assert!(p.draws(false, t));
+        p.next(Some(ms(16)), false, t, t + ms(2));
+        assert!((3..16).all(|i| !p.draws(false, t + ms(i))));
+        assert!(p.draws(false, t + ms(17)));
+        // One that came late does not make the next one late.
+        p.next(Some(ms(16)), false, t + ms(17), t + ms(18));
+        assert_eq!(p.due, t + ms(32));
+        // An order is drawn at once, however many come.
+        for i in 20..30 {
+            assert!(p.draws(true, t + ms(i)));
+            p.next(Some(ms(16)), true, t + ms(i), t + ms(i));
+        }
+        assert_eq!(p.due, t + ms(45));
+        // After a long rest it does not catch up.
+        p.next(None, false, t + ms(45), t + ms(45));
+        assert!(p.draws(false, t + ms(9000)));
+        p.next(Some(ms(16)), false, t + ms(9000), t + ms(9001));
+        assert_eq!(p.due, t + ms(9016));
     }
 }
