@@ -1,6 +1,6 @@
 # What is new
 
-## Unreleased
+## 0.1.2
 
 - The picture no longer stutters when Windows has something to say to it between two frames.
 

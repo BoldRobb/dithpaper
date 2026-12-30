@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "dithpaper-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dithpaper-core",
  "dithpaper-engine",
@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "dithpaper-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "smooth-shapes",
@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "dithpaper-engine"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dithpaper-core",
  "smooth-shapes",
@@ -39,7 +39,7 @@ dependencies = [
 
 [[package]]
 name = "dithpaper-paint"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "smooth-shapes",
  "windows",
@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "dithpaper-platform"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dithpaper-core",
  "windows",
