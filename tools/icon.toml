@@ -1,0 +1,10 @@
+# The picture the icon is made from, see icon.py.
+name = "Icon"
+[source]
+scene = "mist"
+[look]
+cell = 8
+paint = "original"
+levels = 5
+zoom = 0.62
+y = 0.06

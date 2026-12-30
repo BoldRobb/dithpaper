@@ -61,7 +61,7 @@ pub struct Wall {
 impl Wall {
     pub fn start(cfg: &Config) -> Result<(Wall, Arc<Sound>)> {
         let bell = Bell(unsafe { CreateEventW(None, false, false, None)? }.0 as isize);
-        let sound = Sound::start(move || bell.ring());
+        let sound = Sound::start(cfg, move || bell.ring());
         let (orders, inbox) = channel();
         let wall = Wall { orders, bell };
         let (me, ear, cfg) = (wall.clone(), sound.clone(), cfg.clone());

@@ -1,6 +1,6 @@
 //! Everything that can be set, as a list. The window draws it, files are checked against it and the documentation is
 //! made from it, so a new setting is one entry here and a field in its struct.
-use crate::config::{Config, Language, Pause, Theme};
+use crate::config::{Config, Hear, Language, Pause, Theme};
 use crate::wallpaper::*;
 
 pub enum Kind<T: 'static> {
@@ -209,6 +209,7 @@ pub fn settings() -> Vec<Section<Config>> {
             switch: None,
             controls: vec![
                 switch!("listen", "Listen to what the speakers play", listen),
+                pick!("hear", "Listen to", Hear, hear, |c| c.listen),
                 slider!("sensitivity", "Sensitivity", 0.2, 3.0, 0.01, Percent, sensitivity, |c| c.listen),
                 slider!("smoothing", "Smoothness", 0.0, 1.0, 0.01, Percent, smoothing, |c| c.listen),
             ],

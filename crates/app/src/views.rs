@@ -8,6 +8,7 @@ use dithpaper_core::wallpaper::{Source, Wallpaper};
 use dithpaper_engine::Gpu;
 use dithpaper_paint::Align;
 use dithpaper_platform::util;
+use smooth_motion::Animated;
 use smooth_shapes::color::Color;
 use smooth_shapes::{rect, Rect};
 
@@ -72,7 +73,11 @@ fn sidebar(u: &mut Ui, r: Rect) {
     // What is heard, and the switch that stops all of it.
     let c = rect(12.0, r.bottom() - 100.0, r.w - 24.0, 88.0);
     u.card(c, 14.0);
+    let k = u.glow(&Act::Go(Page::Settings));
+    u.p.fill(c, 14.0, u.c.glow.alpha(u.c.glow.a * k * 0.6));
+    u.spot(c, Act::Go(Page::Settings));
     let silent = u.st.heard.silent();
+    let playing = u.st.programs.iter().find(|p| p.playing && dithpaper_core::hear::counts(&u.st.cfg, p)).map(|p| p.name.clone());
     let said = if u.st.paused {
         tr("Paused")
     } else if !u.st.cfg.listen {
@@ -80,7 +85,7 @@ fn sidebar(u: &mut Ui, r: Rect) {
     } else if silent {
         tr("Silence")
     } else {
-        tr("Listening")
+        playing.as_deref().unwrap_or(tr("Listening"))
     };
     u.text(said, rect(c.x + 14.0, c.y + 8.0, c.w - 60.0, 26.0), 13.0, 600, u.c.text);
     let (glyph, name) = if u.st.paused { (g::PLAY, tr("Go on")) } else { (g::PAUSE, tr("Pause")) };
@@ -107,6 +112,8 @@ fn picture(u: &mut Ui, gpu: &Gpu, key: &str, w: &Wallpaper, r: Rect, radius: f32
     }
 }
 
+/// The place of the own ones among the filters.
+pub const MINE: usize = 3;
 fn gallery(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
     let x = body.x + PAD;
     let w = body.w - 2.0 * PAD;
@@ -114,15 +121,16 @@ fn gallery(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
     let add = tr("Add");
     let bw = u.button_width(add, true);
     u.button(rect(body.right() - PAD - bw, 74.0, bw, 34.0), Some(g::ADD), add, Look::Primary, Act::Import);
-    let filters: Vec<(String, Act)> = [tr("All"), tr("Mine"), tr("Favourites")].into_iter().enumerate().map(|(i, t)| (t.to_string(), Act::Filter(i))).collect();
-    let left = u.segments(x, 75.0, "filter", &filters, u.st.filter);
+    let filters: Vec<(String, Act)> = [tr("All"), tr("Colour"), tr("Scenes"), tr("Mine"), tr("Favourites")].into_iter().enumerate().map(|(i, t)| (t.to_string(), Act::Filter(i))).collect();
+    u.segments(x, 75.0, "filter", &filters, u.st.filter);
     if u.st.screens.len() > 1 {
         let mut all = vec![(tr("All screens").to_string(), Act::Screen(None))];
         all.extend(
             u.st.screens.iter().enumerate().map(|(i, s)| (if s.label.is_empty() { format!("{}", i + 1) } else { format!("{} · {}", i + 1, short(&s.label)) }, Act::Screen(Some(s.path.clone())))),
         );
         let on = all.iter().position(|a| a.1 == Act::Screen(u.st.screen.clone())).unwrap_or(0);
-        u.segments(x + left + 12.0, 75.0, "screens", &all, on);
+        let name = u.p.measure(tr("Gallery"), 26.0, 700);
+        u.segments(x + name + 24.0, 29.0, "screens", &all, on);
     }
     let view = rect(body.x, 124.0, body.w, body.bottom() - 124.0);
     let shown: Vec<(String, String, bool, bool, Wallpaper)> =
@@ -130,14 +138,15 @@ fn gallery(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
             .all
             .iter()
             .filter(|e| match u.st.filter {
-                1 => e.own,
-                2 => u.st.cfg.favourites.contains(&e.id),
+                1 | 2 => !e.own && matches!(e.w.source, Source::Scene(s) if s.coloured() == (u.st.filter == 1)),
+                MINE => e.own,
+                4 => u.st.cfg.favourites.contains(&e.id),
                 _ => true,
             })
             .map(|e| (e.id.clone(), if e.own { e.w.name.clone() } else { named(&e.w.name) }, e.own, u.st.cfg.favourites.contains(&e.id), e.w.clone()))
             .collect();
     if shown.is_empty() {
-        let (title, text) = if u.st.filter == 1 {
+        let (title, text) = if u.st.filter == MINE {
             (tr("Nothing of yours yet"), tr("Drop a picture, a GIF or a video here, or change one of ours."))
         } else {
             (tr("No favourites yet"), tr("The heart on a wallpaper puts it here."))
@@ -146,7 +155,7 @@ fn gallery(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
         u.text_to(text, rect(view.x, view.cy() - 18.0, view.w, 24.0), 14.0, 400, u.c.dim, Align::Center);
         return;
     }
-    u.scrolled(Page::Gallery, view, |u, at| {
+    u.scrolled(Area::Gallery, view, |u, at| {
         const GAP: f32 = 18.0;
         let n = ((w + GAP) / (250.0 + GAP)).floor().max(1.0);
         let cw = ((w - (n - 1.0) * GAP) / n).floor();
@@ -218,7 +227,7 @@ fn editor(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
     u.field(rect(x - 10.0, 24.0, (left + 10.0).min(420.0), 40.0), FieldId::Name, &name, 22.0, 700);
 
     let shape = u.st.screens.iter().find(|s| u.st.screen.as_ref().is_none_or(|p| *p == s.path)).map_or(16.0 / 9.0, |s| s.w as f32 / s.h as f32);
-    let ph = (left / shape).min(body.h - 250.0).max(120.0);
+    let ph = (left / shape).min(body.h - 330.0).max(120.0);
     let pw = (ph * shape).min(left);
     let r = rect((x + (left - pw) / 2.0).round(), 78.0, pw.round(), ph.round());
     let real = u.st.heard.clone();
@@ -251,37 +260,13 @@ fn editor(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
         }
     }
     y += 50.0;
-    // What it is made from: one of the scenes, or a file.
-    u.text(tr("Made from"), rect(x, y, 200.0, 24.0), 13.0, 600, u.c.dim);
-    y += 28.0;
-    at = x;
-    let mut chip = |u: &mut Ui, t: &str, glyph: Option<char>, on: bool, act: Act| {
-        let bw = u.p.measure(t, 12.5, 600) + if glyph.is_some() { 44.0 } else { 24.0 };
-        if at + bw > x + left {
-            (at, y) = (x, y + 36.0);
-        }
-        let r = rect(at, y, bw.ceil().min(left), 30.0);
-        if r.bottom() < u.p.size.1 - 8.0 {
-            let k = u.glow(&act);
-            u.p.fill(r, 15.0, if on { u.c.accent } else { u.c.track.alpha(u.c.track.a * (0.7 + 0.7 * k)) });
-            let ink = if on { u.c.on_accent } else { u.c.text };
-            let mut inner = r.inset(12.0, 0.0);
-            if let Some(g) = glyph {
-                u.p.icon(g, inner.cut_left(20.0).offset(-2.0, 0.0), 13.0, ink);
-            }
-            u.text(t, rect(inner.x, inner.y, inner.w + 2.0, inner.h), 12.5, 600, ink);
-            u.spot(r, act);
-        }
-        at += bw.ceil() + 6.0;
-    };
-    let file = if let Source::File(f) = &w.source { Some(f.rsplit(['\\', '/']).next().unwrap_or(f).to_string()) } else { None };
-    chip(u, file.as_deref().unwrap_or(tr("A file of mine…")), Some(g::FOLDER), file.is_some(), Act::ChangeFile);
-    for (s, name) in SCENES {
-        chip(u, tr_static(name), None, w.source == Source::Scene(*s), Act::Scene(*s));
-    }
+    u.text(tr("Choose the picture"), rect(x, y, left, 26.0), 15.0, 700, u.c.text);
+    y += 32.0;
+    shelf(u, gpu, heard, rect(x - 6.0, y, left + 18.0, body.bottom() - y), &w);
+    u.st.divide = body.right() - PANEL - 2.0 * PAD;
 
     let panel = rect(body.right() - PANEL - PAD, 78.0, PANEL + PAD, body.bottom() - 78.0);
-    u.scrolled(Page::Editor, panel, |u, at| {
+    u.scrolled(Area::Editor, panel, |u, at| {
         let mut y = at.y;
         for i in 0..u.st.editor.len() {
             y += u.section(Table::Editor, i, at.x, y, PANEL) + 12.0;
@@ -290,15 +275,119 @@ fn editor(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
     });
 }
 
+/// The pictures a wallpaper can be made from, each the way it would look with the settings there are.
+fn shelf(u: &mut Ui, gpu: &Gpu, heard: &Heard, view: Rect, w: &Wallpaper) {
+    // The one in use if it is a file, those with colours, the others, and what else the user has brought.
+    let mut all: Vec<Source> = vec![];
+    if let Source::File(_) = w.source {
+        all.push(w.source.clone());
+    }
+    for coloured in [true, false] {
+        all.extend(SCENES.iter().filter(|s| s.0.coloured() == coloured).map(|s| Source::Scene(s.0)));
+    }
+    for e in &u.st.lib.all {
+        if matches!(e.w.source, Source::File(_)) && !all.contains(&e.w.source) {
+            all.push(e.w.source.clone());
+        }
+    }
+    u.scrolled(Area::Shelf, view, |u, at| {
+        const GAP: f32 = 12.0;
+        let wide = view.w - 18.0;
+        let n = ((wide + GAP) / (138.0 + GAP)).floor().max(2.0);
+        let cw = ((wide - (n - 1.0) * GAP) / n).floor();
+        let ch = (cw * 9.0 / 16.0).round();
+        let place = |i: usize| rect(at.x + 6.0 + (i as f32 % n) * (cw + GAP), at.y + 4.0 + (i as f32 / n).floor() * (ch + 30.0), cw, ch);
+        let label = |u: &Ui, r: Rect, t: &str, on: bool| u.text_to(t, rect(r.x, r.bottom() + 4.0, r.w, 20.0), 12.0, if on { 700 } else { 400 }, if on { u.c.text } else { u.c.dim }, Align::Center);
+
+        let r = place(0);
+        let k = u.glow(&Act::ChangeFile);
+        u.p.fill(r, 10.0, u.c.track.alpha(u.c.track.a * (0.7 + 0.7 * k)));
+        u.p.stroke(r, 10.0, 1.0, u.c.text.alpha(0.14 + 0.2 * k));
+        u.p.icon(g::ADD, r, 20.0, u.c.text);
+        label(u, r, tr("A file of mine…"), false);
+        u.spot(r, Act::ChangeFile);
+        if std::mem::take(&mut u.st.reveal) {
+            let row = all.iter().position(|s| *s == w.source).map_or(0.0, |i| ((i + 1) as f32 / n).floor());
+            u.st.scroll.insert(Area::Shelf, Animated::new(row * (ch + 30.0)));
+            u.st.stale = true;
+        }
+        for (i, s) in all.iter().enumerate() {
+            let r = place(i + 1);
+            if !u.p.sees(rect(r.x, r.y - 4.0, r.w, r.h + 28.0)) {
+                continue;
+            }
+            let name = match s {
+                Source::Scene(x) => SCENES.iter().find(|n| n.0 == *x).map_or("", |n| tr_static(n.1)).to_string(),
+                Source::File(f) => f.rsplit(['\\', '/']).next().unwrap_or(f).to_string(),
+            };
+            let (on, act) = (*s == w.source, Act::Source(s.clone()));
+            let k = u.glow(&act);
+            picture(u, gpu, &format!("shelf {s:?}"), &w.made_from(s), r, 10.0, heard);
+            if on {
+                u.p.stroke(r.inset(-3.0, -3.0), 13.0, 2.5, u.c.accent);
+            } else {
+                u.p.stroke(r, 10.0, 1.0 + k, Color::WHITE.alpha(0.08 + 0.5 * k));
+            }
+            label(u, r, &name, on);
+            u.spot(r, act);
+        }
+        ((all.len() + 1) as f32 / n).ceil() * (ch + 30.0) + 12.0
+    });
+}
+
+/// Every program with sound, and whether the wallpaper moves to it. Returns how high it is.
+fn programs(u: &mut Ui, x: f32, y: f32, w: f32) -> f32 {
+    use dithpaper_core::hear::{counts, Program};
+    let mut all = u.st.programs.clone();
+    // Those that were switched off or on are here as well while they are closed, to change that again.
+    for e in u.st.cfg.never.iter().chain(&u.st.cfg.always) {
+        if !all.iter().any(|p| p.exe.eq_ignore_ascii_case(e)) {
+            all.push(Program { exe: e.clone(), name: e.trim_end_matches(".exe").to_string(), ..Default::default() });
+        }
+    }
+    const ROW: f32 = 46.0;
+    let about = tr("Switch off what the wallpaper should not move to.");
+    let h = 76.0 + all.len().max(1) as f32 * ROW + 8.0;
+    let r = rect(x, y, w, h);
+    u.card(r, 14.0);
+    u.text(tr("Programs"), rect(x + 16.0, y + 4.0, w - 32.0, 40.0), 14.5, 700, u.c.text);
+    u.text(about, rect(x + 16.0, y + 38.0, w - 32.0, 24.0), 13.0, 400, u.c.dim);
+    if all.is_empty() {
+        u.text(tr("No program has sound at the moment."), rect(x + 16.0, y + 72.0, w - 32.0, ROW), 13.0, 400, u.c.faint);
+    }
+    for (i, p) in all.iter().enumerate() {
+        let row = rect(x, y + 72.0 + i as f32 * ROW, w, ROW);
+        let (on, act) = (counts(&u.st.cfg, p), Act::Program(p.exe.clone()));
+        let k = u.glow(&act);
+        u.p.fill(row.inset(6.0, 2.0), 10.0, u.c.glow.alpha(u.c.glow.a * k));
+        let dot = if p.playing && on { u.c.accent } else { u.c.track.alpha(u.c.track.a * 2.0) };
+        u.p.circle(x + 22.0, row.cy(), 4.0, dot);
+        u.text(&p.name, rect(x + 38.0, row.y + 4.0, w - 110.0, 20.0), 13.5, 600, if on { u.c.text } else { u.c.dim });
+        let what = match (p.playing, p.player) {
+            (true, true) => tr("Playing music or a video"),
+            (true, false) => tr("Has sound, but is no player"),
+            (false, _) => tr("Quiet now"),
+        };
+        u.text(what, rect(x + 38.0, row.y + 23.0, w - 110.0, 18.0), 12.0, 400, u.c.faint);
+        u.switch(row.right() - 16.0, row.cy(), on, act.clone());
+        u.spot(row, act);
+    }
+    h
+}
+
 fn settings(u: &mut Ui, body: Rect) {
     u.text(tr("Settings"), rect(body.x + PAD, 24.0, 300.0, 40.0), 26.0, 700, u.c.text);
     let view = rect(body.x, 78.0, body.w, body.bottom() - 78.0);
-    u.scrolled(Page::Settings, view, |u, at| {
+    u.scrolled(Area::Settings, view, |u, at| {
         let w = (body.w - 2.0 * PAD).min(620.0);
         let x = at.x + PAD;
         let mut y = at.y;
         for i in 0..u.st.settings.len() {
             y += u.section(Table::Settings, i, x, y, w) + 12.0;
+            // Right below the section about music.
+            if i == 0 && u.st.cfg.listen {
+                y += programs(u, x, y, w) + 12.0;
+            }
         }
         let r = rect(x, y, w, 128.0);
         u.card(r, 14.0);

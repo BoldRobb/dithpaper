@@ -30,7 +30,6 @@ pub mod g {
     pub const SCREEN: char = '\u{E7F4}';
     pub const PICTURE: char = '\u{E91B}';
     pub const EXPORT: char = '\u{E74E}';
-    pub const FOLDER: char = '\u{E8B7}';
     pub const MINIMIZE: char = '\u{E921}';
     pub const MAXIMIZE: char = '\u{E922}';
     pub const RESTORE: char = '\u{E923}';
@@ -201,7 +200,7 @@ impl<'a, 'p> Ui<'a, 'p> {
     }
 
     /// Scroll `body`, drawing what is in it at the right height; `draw` returns how high it is.
-    pub fn scrolled(&mut self, page: Page, body: Rect, draw: impl FnOnce(&mut Self, Rect) -> f32) {
+    pub fn scrolled(&mut self, page: Area, body: Rect, draw: impl FnOnce(&mut Self, Rect) -> f32) {
         let most = self.st.depth.get(&page).copied().unwrap_or(0.0);
         let off = self.st.scrolled(page, self.now).clamp(0.0, most.max(0.0));
         self.p.clip(body);

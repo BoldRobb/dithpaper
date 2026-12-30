@@ -2,6 +2,7 @@
 pub mod config;
 pub mod controls;
 pub mod gallery;
+pub mod hear;
 pub mod lang;
 pub mod library;
 pub mod noise;

@@ -9,6 +9,10 @@ choice!(
     Pause { Covered = "Behind a window that fills the screen", Fullscreen = "Only in full screen, as in games", Never = "Never" }
 );
 choice!(
+    /// Whose sound counts.
+    Hear { Players = "Music and videos", Everything = "Everything that sounds" }
+);
+choice!(
     Language { System = "As in Windows", En = "English", Es = "Español" }
 );
 choice!(
@@ -19,6 +23,7 @@ choice!(
 #[serde(default)]
 pub struct Config {
     pub listen: bool,
+    pub hear: Hear,
     pub sensitivity: f32,
     pub smoothing: f32,
     pub fps: f32,
@@ -33,6 +38,9 @@ pub struct Config {
     /// The wallpaper of every screen that has none of its own.
     pub wallpaper: String,
     pub favourites: Vec<String>,
+    /// Programs by the names of their files: those that never count, and those that always do.
+    pub never: Vec<String>,
+    pub always: Vec<String>,
     /// By the path of the device, because the numbers of Windows change with a restart.
     pub screens: BTreeMap<String, String>,
 }
@@ -40,6 +48,7 @@ impl Default for Config {
     fn default() -> Self {
         Config {
             listen: true,
+            hear: Hear::Players,
             sensitivity: 1.0,
             smoothing: 0.4,
             fps: 60.0,
@@ -53,6 +62,8 @@ impl Default for Config {
             one_for_all: true,
             wallpaper: crate::gallery::FIRST.into(),
             favourites: vec![],
+            never: vec![],
+            always: vec![],
             screens: BTreeMap::new(),
         }
     }

@@ -84,6 +84,29 @@ pub enum Scene {
     Eclipse = 12,
     Smoke = 13,
     Peaks = 14,
+    // From here on they bring their own colours.
+    Mist = 15,
+    Orbs = 16,
+    Spectrum = 17,
+    Tubes = 18,
+    Ribbons = 19,
+    Ember = 20,
+    Capsules = 21,
+    Oil = 22,
+    Moons = 23,
+    Echo = 24,
+    Hoop = 25,
+    Lamp = 26,
+    Well = 27,
+    Relief = 28,
+    Prisms = 29,
+    Aura = 30,
+}
+impl Scene {
+    /// Whether it brings its own colours, and is not only light and dark.
+    pub fn coloured(self) -> bool {
+        self as i32 >= Scene::Mist as i32
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -331,6 +354,17 @@ impl Wallpaper {
         }
         self.look.letters = self.look.letters.chars().take(32).collect();
     }
+    /// The same look with another picture. Scenes with colours of their own are shown in them, the others need a palette.
+    pub fn made_from(&self, source: &Source) -> Wallpaper {
+        let mut w = self.clone();
+        if w.source != *source {
+            if let Source::Scene(s) = source {
+                w.look.paint = if s.coloured() { Paint::Original } else { Paint::Palette };
+            }
+            w.source = source.clone();
+        }
+        w
+    }
     pub fn read(text: &str) -> Result<Wallpaper, String> {
         let mut w: Wallpaper = toml::from_str(text).map_err(|e| e.to_string())?;
         w.tidy();
@@ -370,6 +404,19 @@ mod tests {
         let many = format!("[look]\npalette = [{}]", vec!["\"#123456\""; 30].join(","));
         assert_eq!(Wallpaper::read(&many).unwrap().look.palette.len(), MOST_INKS);
         assert!(Wallpaper::read("[look]\npalette = [\"red\"]").is_err());
+    }
+    #[test]
+    fn another_picture_keeps_the_look() {
+        let mut w = Wallpaper::default();
+        w.look.cell = 7.0;
+        let c = w.made_from(&Source::Scene(Scene::Mist));
+        assert_eq!((c.look.paint, c.look.cell), (Paint::Original, 7.0));
+        assert_eq!(c.made_from(&Source::Scene(Scene::Dunes)).look.paint, Paint::Palette);
+        // What somebody has chosen for this one stays.
+        let mut own = c.clone();
+        own.look.paint = Paint::Palette;
+        assert_eq!(own.made_from(&Source::Scene(Scene::Mist)), own);
+        assert_eq!(c.made_from(&Source::File("a.png".into())).look.paint, Paint::Original);
     }
     #[test]
     fn files_are_told_apart_by_name() {

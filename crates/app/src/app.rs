@@ -5,6 +5,7 @@ use crate::wall::{Show, Wall};
 use crate::window::{self, Call, Ev, Win};
 use crate::{views, window::push};
 use dithpaper_core::config::{Config, Theme};
+use dithpaper_core::hear::{flip, Program};
 use dithpaper_core::lang::{self, named, tr};
 use dithpaper_core::library::Library;
 use dithpaper_core::sound::{Pretend, Tuning, RATE};
@@ -14,7 +15,7 @@ use dithpaper_engine::media::{self, Media};
 use dithpaper_engine::{Canvas, Gpu};
 use dithpaper_platform::ear::{Sound, WINDOW};
 use dithpaper_platform::{install, screens, tray, util};
-use smooth_shapes::color::{vivid, Color, Palette};
+use smooth_shapes::color::{Color, Palette};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -211,16 +212,9 @@ impl App {
             t => t == Theme::Dark,
         }
     }
-    /// The accent is the lightest colour of the wallpaper that is seen.
+    /// Windows or somebody here has chosen dark or light.
     fn paint_anew(&mut self) {
-        let id = self.st.screens.first().map_or(self.st.cfg.wallpaper.clone(), |s| self.st.shown_on(s).to_string());
-        let look = &self.st.lib.or_first(&id).w.look;
-        let most = |c: &Color| {
-            let (_, s, l) = c.hsl();
-            s * (1.0 - (2.0 * l - 1.0).abs())
-        };
-        let ink = look.palette.iter().map(|i| i.0).max_by(|a, b| most(a).total_cmp(&most(b))).unwrap_or(Color::WHITE);
-        self.st.pal = Palette::new(self.dark(), vivid(ink), 0.7);
+        self.st.pal = Palette::new(self.dark(), ACCENT, 0.7);
         self.st.calm = !util::animations();
         self.st.stale = true;
         if let Some(w) = &self.win {
@@ -236,6 +230,11 @@ impl App {
         let tuning = Tuning { sensitivity: self.st.cfg.sensitivity, smoothing: self.st.cfg.smoothing };
         let heard = if self.st.cfg.listen && !self.st.paused { self.sound.heard() } else { Default::default() };
         let music = !heard.silent();
+        let programs = self.sound.programs();
+        if programs != self.st.programs {
+            self.st.programs = programs;
+            self.st.stale = true;
+        }
         let ended = !self.st.heard.silent() && !music;
         self.st.heard = heard;
         // Somebody points at a wallpaper or tries one: make up a beat.
@@ -258,7 +257,8 @@ impl App {
         let busy = std::mem::take(&mut win.pics.busy);
         if !(self.st.stale || music || ended || trying || busy || hint || self.st.moving(now)) {
             win.pics.trim(now);
-            return None;
+            // The list of programs is looked at again while somebody can see it.
+            return (self.st.page == Page::Settings).then_some(Duration::from_millis(700));
         }
         self.st.stale = false;
         self.st.settle(now);
@@ -344,8 +344,8 @@ impl App {
                 }
             }
             Ev::Wheel(n) => {
-                if self.st.popup.is_none() {
-                    self.st.scroll_by(self.st.page, -n * 96.0);
+                if let Some(a) = self.st.area_at(self.pointer.0).filter(|_| self.st.popup.is_none()) {
+                    self.st.scroll_by(a, -n * 96.0);
                 }
             }
             Ev::Key(k) => self.key(VIRTUAL_KEY(k)),
@@ -442,7 +442,7 @@ impl App {
         self.show();
     }
     fn tune(&self) {
-        self.sound.tune(Tuning { sensitivity: self.st.cfg.sensitivity, smoothing: self.st.cfg.smoothing });
+        self.sound.settings(&self.st.cfg);
         self.wall.settings(&self.st.cfg);
     }
     /// The wallpaper in the editor is another one now.
@@ -519,7 +519,7 @@ impl App {
             Act::Go(p) => self.go(p),
             Act::Filter(i) => {
                 self.st.filter = i;
-                self.st.scroll.remove(&Page::Gallery);
+                self.st.scroll.remove(&Area::Gallery);
             }
             Act::Screen(s) => {
                 if s.is_some() && self.st.cfg.one_for_all {
@@ -589,7 +589,12 @@ impl App {
                 });
             }
             Act::Preset(i) => self.change(|w| w.look.palette = dithpaper_core::wallpaper::inks(dithpaper_core::gallery::PALETTES[i])),
-            Act::Scene(s) => self.change(|w| w.source = Source::Scene(s)),
+            Act::Source(s) => self.change(|w| *w = w.made_from(&s)),
+            Act::Program(exe) => {
+                let p = self.st.programs.iter().find(|p| p.exe == exe).cloned().unwrap_or(Program { exe, ..Default::default() });
+                flip(&mut self.st.cfg, &p);
+                self.configured();
+            }
             Act::Field(id) => self.type_in(id),
             Act::Undo | Act::Redo => {
                 self.st.back(a == Act::Redo);
@@ -679,7 +684,9 @@ impl App {
             w.name = named(&w.name);
         }
         self.st.edit = Some(Edit { id: e.id.clone(), w, undo: vec![], redo: vec![], changed: None });
-        self.st.scroll.remove(&Page::Editor);
+        self.st.scroll.remove(&Area::Editor);
+        self.st.scroll.remove(&Area::Shelf);
+        self.st.reveal = true;
     }
     fn delete(&mut self, id: &str) {
         if let Err(e) = self.st.lib.delete(id) {
@@ -751,7 +758,7 @@ impl App {
                 self.edit(&id);
                 self.go(Page::Editor);
             } else {
-                self.st.filter = 1;
+                self.st.filter = views::MINE;
                 self.go(Page::Gallery);
             }
         }
@@ -971,10 +978,12 @@ impl App {
                     }
                 }
             }
-            VK_UP => self.st.scroll_by(self.st.page, -96.0),
-            VK_DOWN => self.st.scroll_by(self.st.page, 96.0),
-            VK_PRIOR => self.st.scroll_by(self.st.page, -500.0),
-            VK_NEXT => self.st.scroll_by(self.st.page, 500.0),
+            VK_UP | VK_DOWN | VK_PRIOR | VK_NEXT => {
+                let d = if matches!(k, VK_UP | VK_DOWN) { 96.0 } else { 500.0 };
+                if let Some(a) = self.st.area_at(self.pointer.0) {
+                    self.st.scroll_by(a, if matches!(k, VK_UP | VK_PRIOR) { -d } else { d });
+                }
+            }
             _ => {}
         }
     }

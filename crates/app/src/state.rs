@@ -1,12 +1,13 @@
 //! What the window shows, and everything that can be done in it. Nothing here draws.
 use dithpaper_core::config::Config;
 use dithpaper_core::controls::{editor, settings, Kind, OnOff, Section, Unit};
+use dithpaper_core::hear::Program;
 use dithpaper_core::library::Library;
 use dithpaper_core::sound::Heard;
-use dithpaper_core::wallpaper::{Scene, Wallpaper};
+use dithpaper_core::wallpaper::{Source, Wallpaper};
 use dithpaper_platform::screens::Screen;
 use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{Color, Palette};
+use smooth_shapes::color::{rgb, Color, Palette};
 use smooth_shapes::Rect;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -17,6 +18,15 @@ pub enum Page {
     Editor,
     Settings,
     About,
+}
+/// What can be scrolled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Area {
+    Gallery,
+    /// The settings next to the preview, and the pictures below it.
+    Editor,
+    Shelf,
+    Settings,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Table {
@@ -67,8 +77,11 @@ pub enum Act {
     Shade,
     Hue,
     Preset(usize),
-    Scene(Scene),
+    /// Make the wallpaper from this picture instead.
+    Source(Source),
     ChangeFile,
+    /// Listen to this program, or no longer.
+    Program(String),
     Field(FieldId),
     Undo,
     Redo,
@@ -153,9 +166,15 @@ pub struct State {
     pub since: Instant,
     pub focus: Option<Act>,
     pub pressed: Option<Act>,
-    pub scroll: HashMap<Page, Animated>,
-    /// How far each page can be scrolled, from the last time it was drawn.
-    pub depth: HashMap<Page, f32>,
+    pub scroll: HashMap<Area, Animated>,
+    /// How far each of them can be scrolled, from the last time it was drawn.
+    pub depth: HashMap<Area, f32>,
+    /// Where the pictures of the editor end and its settings begin.
+    pub divide: f32,
+    /// The picture in use is to be brought into sight.
+    pub reveal: bool,
+    /// The programs with sound.
+    pub programs: Vec<Program>,
     pub ease: HashMap<String, Animated>,
     pub toast: Option<(String, Instant)>,
     pub heard: Heard,
@@ -169,6 +188,9 @@ pub struct State {
     pub maximized: bool,
     pub stale: bool,
 }
+
+/// The colour of the program. It is always the same, whatever the wallpaper looks like.
+pub const ACCENT: Color = rgb(0xa071ea);
 
 fn view<'a, T>(all: &[Section<T>], t: &'a T, p: Place) -> Option<View<'a>> {
     let s = all.get(p.section)?;
@@ -225,6 +247,9 @@ impl State {
             pressed: None,
             scroll: HashMap::new(),
             depth: HashMap::new(),
+            divide: 0.0,
+            reveal: false,
+            programs: vec![],
             ease: HashMap::new(),
             toast: None,
             heard: Heard::default(),
@@ -232,7 +257,7 @@ impl State {
             paused: false,
             autostart: false,
             installed: false,
-            pal: Palette::new(true, Color::WHITE, 0.7),
+            pal: Palette::new(true, ACCENT, 0.7),
             calm: false,
             maximized: false,
             stale: true,
@@ -341,10 +366,19 @@ impl State {
             }
         }
     }
-    pub fn scrolled(&self, p: Page, now: Instant) -> f32 {
+    pub fn scrolled(&self, p: Area, now: Instant) -> f32 {
         self.scroll.get(&p).map_or(0.0, |a| a.value(now))
     }
-    pub fn scroll_by(&mut self, p: Page, d: f32) {
+    /// What the wheel turns at this place of the window.
+    pub fn area_at(&self, x: f32) -> Option<Area> {
+        match self.page {
+            Page::Gallery => Some(Area::Gallery),
+            Page::Editor => Some(if x < self.divide { Area::Shelf } else { Area::Editor }),
+            Page::Settings => Some(Area::Settings),
+            Page::About => None,
+        }
+    }
+    pub fn scroll_by(&mut self, p: Area, d: f32) {
         let most = self.depth.get(&p).copied().unwrap_or(0.0);
         let a = self.scroll.entry(p).or_insert_with(|| Animated::new(0.0));
         a.go(Instant::now(), (a.target() + d).clamp(0.0, most), (!self.calm).then_some(Spring::new(24.0, 1.0)));
@@ -396,7 +430,6 @@ pub fn to_hsv(c: Color, hue: f32) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use smooth_shapes::color::rgb;
     fn state() -> State {
         let dir = std::env::temp_dir().join(format!("dithpaper-state-{}", std::process::id()));
         State::new(Config::default(), Library::open(&dir), vec![])

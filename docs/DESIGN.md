@@ -4,7 +4,7 @@ What the parts are, which rules hold them together, and the reasons that cannot 
 
 ## Rules
 
-1. **Nothing runs when nothing happens.** In silence no frame is drawn. The sound thread looks 25 times a second whether something plays, the window sleeps.
+1. **Nothing runs when nothing happens.** In silence no frame is drawn. The sound thread looks now and then whether something plays, the window sleeps.
 2. **The wallpaper of Windows is never changed**, unless somebody asks for a still picture. Ours lies on top of it, so it is there again when we are gone.
 3. **What can be decided without Windows is decided in `core`** and has tests.
 4. **No guest code in other programs**, no changed system files, no administrator rights.
@@ -24,7 +24,7 @@ app       the window, the thread that draws the desktop, and the loop
 ## From sound to dots
 
 ```
-speakers → ear (loopback, 60 steps a second) → Heard: bass, middle, treble, all; 64 bars; the last 4 seconds
+programs → ear (loopback, 60 steps a second) → Heard: bass, middle, treble, all; 64 bars; the last 4 seconds
                                                   │
 picture, GIF, video or scene ─────────────→ light │ once for each cell: read or draw, bend, let the music pass
                                                   ↓
@@ -33,6 +33,10 @@ picture, GIF, video or scene ─────────────→ light �
 
 Two passes, because cells are larger than pixels: a scene with a lot of noise in it is computed 230 000 times for 2560×1440 with cells of four pixels, not 3.7
 million times. The smaller sizes of the first picture are also what the glow is made from.
+
+**Who is heard.** `platform/programs.rs` lists the processes with a sound session and asks Windows which programs offer media controls, the same source the music pill of Smooth follows.
+`core/hear.rs` decides who counts. Each of those gets a loopback stream of its own process tree, and the streams are added up. Where everything counts, one stream of the
+output is enough. `cargo run -p dithpaper-platform --example listen -- players` shows what it makes of your computer.
 
 **Waves** are not simulated. `Heard::past` keeps what was heard in the last four seconds, and a point shows what was heard as long ago as a wave needs to get there.
 So the music itself runs over the picture, and nothing has to be kept for each wave.

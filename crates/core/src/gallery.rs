@@ -12,9 +12,39 @@ fn new(name: &str, scene: Scene, inks_: &[u32], change: impl FnOnce(&mut Wallpap
     w
 }
 
+fn colour(name: &str, scene: Scene, cell: f32, levels: f32, change: impl FnOnce(&mut Wallpaper)) -> Wallpaper {
+    let mut w = Wallpaper { name: name.into(), source: Source::Scene(scene), ..Default::default() };
+    (w.look.paint, w.look.cell, w.look.levels) = (Paint::Original, cell, levels);
+    w.waves.amount = 0.5;
+    change(&mut w);
+    w
+}
+
 pub fn all() -> Vec<(&'static str, Wallpaper)> {
     vec![
         ("violet-haze", new("Violet haze", Scene::Haze, &[0x07020f, 0x2a0d57, 0x5b23a8, 0xa468e6], |w| w.waves.amount = 0.7)),
+        ("colour-mist", colour("Colour mist", Scene::Mist, 4.0, 4.0, |w| w.waves.amount = 0.7)),
+        ("ember", colour("Ember", Scene::Ember, 3.0, 5.0, |w| w.waves.from = From::Bottom)),
+        ("tubes", colour("Glowing tubes", Scene::Tubes, 3.0, 5.0, |w| w.pulse.bass = 0.6)),
+        ("echo", colour("Echo", Scene::Echo, 3.0, 5.0, |w| w.waves.from = From::Left)),
+        ("orbs", colour("Orbs", Scene::Orbs, 4.0, 4.0, |_| {})),
+        ("moons", colour("Two moons", Scene::Moons, 3.0, 5.0, |w| w.look.glow = 0.15)),
+        ("ribbons", colour("Ribbons", Scene::Ribbons, 4.0, 4.0, |w| w.waves.from = From::Left)),
+        ("lamp", colour("Lamp", Scene::Lamp, 3.0, 5.0, |w| w.waves.from = From::Top)),
+        ("prisms", colour("Prisms", Scene::Prisms, 3.0, 5.0, |_| {})),
+        (
+            "aura",
+            colour("Aura", Scene::Aura, 5.0, 4.0, |w| {
+                w.look.shape = Shape::Round;
+                w.pulse.zoom = 0.3;
+            }),
+        ),
+        ("spectrum", colour("Spectrum", Scene::Spectrum, 3.0, 5.0, |w| w.pulse.bass = 0.5)),
+        ("capsules", colour("Capsules", Scene::Capsules, 3.0, 5.0, |w| w.waves.from = From::Top)),
+        ("hoop", colour("Hoop", Scene::Hoop, 4.0, 4.0, |w| w.pulse.zoom = 0.4)),
+        ("oil", colour("Oil", Scene::Oil, 3.0, 4.0, |w| w.look.pattern = Pattern::BlueNoise)),
+        ("well", colour("Well", Scene::Well, 3.0, 4.0, |w| w.waves.y = -0.2)),
+        ("relief", colour("Relief", Scene::Relief, 3.0, 5.0, |w| w.look.glow = 0.2)),
         (
             "event-horizon",
             new("Event horizon", Scene::BlackHole, &[0x050208, 0x4a1238, 0xd8452e, 0xffd9a0], |w| {
@@ -146,6 +176,22 @@ pub const SCENES: &[(Scene, &str)] = &[
     (Scene::Eclipse, "Eclipse"),
     (Scene::Smoke, "Ink"),
     (Scene::Peaks, "Mountains"),
+    (Scene::Mist, "Colour mist"),
+    (Scene::Orbs, "Orbs"),
+    (Scene::Spectrum, "Spectrum"),
+    (Scene::Tubes, "Glowing tubes"),
+    (Scene::Ribbons, "Ribbons"),
+    (Scene::Ember, "Ember"),
+    (Scene::Capsules, "Capsules"),
+    (Scene::Oil, "Oil"),
+    (Scene::Moons, "Two moons"),
+    (Scene::Echo, "Echo"),
+    (Scene::Hoop, "Hoop"),
+    (Scene::Lamp, "Lamp"),
+    (Scene::Well, "Well"),
+    (Scene::Relief, "Relief"),
+    (Scene::Prisms, "Prisms"),
+    (Scene::Aura, "Aura"),
 ];
 
 /// Colours to start from, dark to light.

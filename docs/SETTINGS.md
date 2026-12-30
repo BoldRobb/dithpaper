@@ -100,6 +100,7 @@ Made by `dithpaper --reference`; change `crates/core/src/controls.rs`, not this 
 | Key | What it does | Values | Default |
 |---|---|---|---|
 | `listen` | Listen to what the speakers play | `true`, `false` | true |
+| `hear` | Listen to | Music and videos, Everything that sounds | Music and videos |
 | `sensitivity` | Sensitivity | 0.2 to 3 | 1 |
 | `smoothing` | Smoothness | 0 to 1 | 0.4 |
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.webp" width="100%" alt="Six wallpapers made of dots, moving to a beat: a black hole, a sunset, the sea at night, dunes, an eclipse and a city"></p>
+<p align="center"><img src="docs/images/banner.webp" width="100%" alt="Six wallpapers made of dots, moving to a beat: mist in many colours, an ember, tubes of light, an echo, orbs and violet haze"></p>
 <h1 align="center">Dithpaper</h1>
 <p align="center">Wallpapers made of dots that move with your music, for Windows 11.</p>
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="README.es.md">Español</a> · <a href="docs/SETTINGS.md">All settings</a> · <a href="CHANGELOG.md">What is new</a></p>
@@ -22,13 +22,16 @@ It is one native program written in Rust. No browser engine, no background servi
 | **Water** | the picture itself bends |
 | **Equaliser** | bars made of dots along an edge |
 
-**A gallery** of 16 wallpapers, drawn live by the graphics card. Point at one and it dances, even without music. Every monitor can have its own.
+**A gallery** of 32 wallpapers, drawn live by the graphics card: half of them glow in colours of their own, the others are scenes in a palette you can change. Point at one and it dances, even without music. Every monitor can have its own.
+
+**It hears what you want it to.** By default only players count, the ones Windows shows with buttons to pause and skip: a game or a call does not move the wallpaper. *Settings → Programs* lists everything that has
+sound, with a switch for each. Or let everything count.
 
 ![The gallery](docs/images/gallery.png)
 
 **Your own pictures, GIFs and videos.** Drop them on the window. A drawing on white paper has light and dark exchanged right away, so that it does not light up the room.
 
-**An editor** with a live preview: size, shape and pattern of the dots, up to eight colours, or those of the picture, glow, contrast, and everything the music does. *Test beat* plays a silent
+**An editor** with a live preview. Choose the picture from a shelf that shows each one the way it would look, then change size, shape and pattern of the dots, up to eight colours, or those of the picture, glow, contrast, and everything the music does. *Test beat* plays a silent
 drum if you have no music at hand. What you change is saved by itself, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back. Ours are never overwritten: you get a copy.
 
 ![The editor](docs/images/editor.png)
@@ -99,13 +102,13 @@ Release build, Ryzen 7 9700X, Radeon RX 6600, Windows 11 build 26300, monitors o
 | Program file | 1.3 MB, nothing beside it |
 | Memory (private) | about 50 MB; more while the window is open |
 | Both monitors dancing | 3 % of one core, about 10 % of the graphics card |
-| In silence | no frame is drawn; with listening switched off, less than 0.1 % of one core |
+| In silence | 0.03 % of one core; no frame is drawn |
 
 It also rests behind windows that fill the screen, in full-screen games, while the session is locked or the monitors are off, and on battery if you say so. The wallpaper is drawn once and left alone until then.
 
 ## Privacy
 
-Dithpaper never talks to the network. To move with the music it measures what the speakers play: nothing is recorded, and all it keeps is how loud each pitch was in the last four seconds. It never opens a microphone.
+Dithpaper never talks to the network. To move with the music it measures what the programs you chose play: nothing is recorded, and all it keeps is how loud each pitch was in the last four seconds. It never opens a microphone.
 
 ## Known limits
 

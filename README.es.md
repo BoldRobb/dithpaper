@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/images/banner.webp" width="100%" alt="Seis fondos hechos de puntos que se mueven al ritmo: un agujero negro, un atardecer, el mar de noche, dunas, un eclipse y una ciudad"></p>
+<p align="center"><img src="docs/images/banner.webp" width="100%" alt="Seis fondos hechos de puntos que se mueven al ritmo: bruma de color, una brasa, tubos de luz, un eco, esferas y bruma violeta"></p>
 <h1 align="center">Dithpaper</h1>
 <p align="center">Fondos hechos de puntos que se mueven con tu música, para Windows 11.</p>
 <p align="center"><a href="../../releases/latest">Descargar</a> · <a href="README.md">English</a> · <a href="docs/SETTINGS.md">Todos los ajustes</a> · <a href="CHANGELOG.md">Novedades</a></p>
@@ -22,13 +22,16 @@ Es un solo programa nativo escrito en Rust. Sin navegador adentro, sin servicios
 | **Agua** | la imagen misma se ondula |
 | **Ecualizador** | barras de puntos en una orilla |
 
-**Una galería** de 16 fondos dibujados en vivo por la tarjeta gráfica. Pasa el mouse sobre uno y baila, aunque no haya música. Cada monitor puede tener el suyo.
+**Una galería** de 32 fondos dibujados en vivo por la tarjeta gráfica: la mitad brilla con sus propios colores y los demás son escenas con una paleta que puedes cambiar. Pasa el mouse sobre uno y baila, aunque no haya música. Cada monitor puede tener el suyo.
+
+**Escucha solo lo que tú quieras.** De entrada solo cuentan los reproductores, los que Windows muestra con botones de pausa y siguiente: un juego o una llamada no mueven el fondo. *Ajustes → Programas* lista todo lo que tiene
+sonido, con un interruptor para cada uno. También puedes dejar que cuente todo.
 
 ![La galería](docs/images/gallery.png)
 
 **Tus imágenes, GIF y videos.** Suéltalos en la ventana. Un dibujo sobre papel blanco se invierte solo, para que no ilumine todo el cuarto.
 
-**Un editor** con vista previa en vivo: tamaño, forma y patrón de los puntos, hasta ocho colores o los de la imagen, resplandor, contraste y todo lo que hace la música. *Ritmo de prueba* toca una
+**Un editor** con vista previa en vivo. Eliges la imagen en una galería que muestra cómo se vería cada una, y luego cambias tamaño, forma y patrón de los puntos, hasta ocho colores o los de la imagen, resplandor, contraste y todo lo que hace la música. *Ritmo de prueba* toca una
 batería muda por si no tienes música a la mano. Los cambios se guardan solos y <kbd>Ctrl</kbd>+<kbd>Z</kbd> los deshace. Los fondos incluidos nunca se modifican: se crea una copia.
 
 ![El editor](docs/images/editor.png)
@@ -67,13 +70,13 @@ Compilación final, Ryzen 7 9700X, Radeon RX 6600, Windows 11 build 26300, monit
 | Programa | 1.3 MB, sin nada más |
 | Memoria privada | unos 50 MB; más con la ventana abierta |
 | Los dos monitores bailando | 3 % de un núcleo y cerca del 10 % de la tarjeta gráfica |
-| En silencio | no se dibuja ningún cuadro; con la escucha apagada, menos de 0.1 % de un núcleo |
+| En silencio | 0.03 % de un núcleo; no se dibuja ningún cuadro |
 
 También descansa detrás de ventanas maximizadas, en juegos de pantalla completa, con la sesión bloqueada o los monitores apagados, y con batería si se lo pides.
 
 ## Privacidad
 
-Dithpaper nunca usa la red. Para moverse con la música mide lo que suena en las bocinas: no graba nada, y solo conserva qué tan fuerte sonó cada tono en los últimos cuatro segundos. Nunca abre un micrófono.
+Dithpaper nunca usa la red. Para moverse con la música mide lo que suena en los programas que elegiste: no graba nada, y solo conserva qué tan fuerte sonó cada tono en los últimos cuatro segundos. Nunca abre un micrófono.
 
 ## Límites conocidos
 

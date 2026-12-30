@@ -11,3 +11,4 @@ license.workspace = true
 dithpaper-core.workspace = true
 windows.workspace = true
 windows-core.workspace = true
+windows-future.workspace = true

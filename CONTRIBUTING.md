@@ -39,7 +39,7 @@ cargo test --workspace
 written by hand and the documentation follow from that list. Then `dithpaper --reference > docs/SETTINGS.md`; a test compares the two.
 
 **A scene.** A function in `engine/src/dots.hlsl` that returns how light a point is, a case in `scene`, a variant of `Scene` with the same number, and its name in
-`SCENES` in `core/src/gallery.rs`. It has to be drawn by the shader: pictures of others do not go into this repository.
+`SCENES` in `core/src/gallery.rs`. From 15 on they return colours instead. It has to be drawn by the shader: pictures of others do not go into this repository.
 
 **A wallpaper for the gallery.** An entry in `all()` in the same file. You can also just [send its file](../../issues/new?template=wallpaper.yml).
 

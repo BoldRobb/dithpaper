@@ -349,7 +349,247 @@ float peaks(float2 p, float t) {
     return v;
 }
 
-float scene(int which, float2 p, float t) {
+// ---- scenes that bring their own colours ----
+
+float3 ramp(float x, float3 a, float3 b, float3 c, float3 d) {
+    x = saturate(x) * 3;
+    float f = smoothstep(0, 1, frac(min(x, 2.9999)));
+    return x < 1 ? lerp(a, b, f) : x < 2 ? lerp(b, c, f) : lerp(c, d, f);
+}
+float2 spin(float2 p, float a) {
+    float s = sin(a), c = cos(a);
+    return float2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+float blob(float2 p, float2 at, float tight) {
+    p -= at;
+    return exp(-dot(p, p) * tight);
+}
+// Distance to a pill that lies along x: `half_` is half of its straight part.
+float pill(float2 p, float half_, float r) {
+    p.x -= clamp(p.x, -half_, half_);
+    return length(p) - r;
+}
+// The colours of light in a prism, 0 red to 1 violet, dark on both sides.
+float3 prism(float x) {
+    float3 c = saturate(1.6 - abs(x * 5.2 - float3(0.9, 2.3, 3.8)) * 0.95);
+    c.r += saturate(1 - abs(x - 0.95) * 9) * 0.45;
+    return c * smoothstep(-0.02, 0.10, x) * smoothstep(1.08, 0.92, x);
+}
+
+float3 mist(float2 p, float t) {
+    float2 q = p + (float2(flows(p * 0.6 + t * 0.12, 2), flows(p * 0.6 + 7 - t * 0.10, 2)) - 0.5) * 1.5;
+    float3 v = float3(0.02, 0.02, 0.09);
+    v += float3(0.34, 0.12, 0.80) * blob(q, float2(-1.15, 0.45), 1.1);
+    v += float3(0.95, 0.24, 0.52) * blob(q, float2(-0.15, -0.55), 1.7);
+    v += float3(1.00, 0.55, 0.25) * blob(q, float2(0.45, -0.95), 2.6);
+    v += float3(0.08, 0.34, 0.95) * blob(q, float2(1.05, 0.35), 1.2);
+    v += float3(0.20, 0.80, 0.80) * blob(q, float2(1.75, 0.95), 2.0);
+    return v;
+}
+float3 orbs(float2 p, float t) {
+    const float S = 0.62;
+    float2 g = p / S + float2(0.5, 0.5), i = floor(g), f = (frac(g) - 0.5) * 2;
+    float d = length(f);
+    float a = hash(i + 3.7) * 2 * PI + t * (hash(i) - 0.5) * 2.4;
+    float x = dot(f, float2(cos(a), sin(a))) * 0.5 + 0.5;
+    float3 c = ramp(x + (hash(i + 9.1) - 0.5) * 0.35, float3(0.20, 0.62, 0.62), float3(0.98, 0.30, 0.78), float3(1.0, 0.26, 0.12), float3(0.45, 0.06, 0.20));
+    c *= 0.72 + 0.38 * smoothstep(1.0, 0.1, length(f - float2(-0.3, 0.35)));
+    return lerp(float3(0.035, 0.03, 0.05), c, smoothstep(0.95, 0.91, d));
+}
+float3 spectrum(float2 p, float t) {
+    p.y += 0.04 * sin(t * 0.7);
+    float3 v = 0;
+    // Each colour is bent a little differently, as in a lens.
+    for (int i = 0; i < 3; i++) {
+        float k = i - 1.0;
+        float2 q = p + float2(k * 0.045, k * 0.028);
+        float d = pill(q * float2(1, 1.25), 0.82 + 0.05 * sin(t * 0.5), 0.27);
+        float body = smoothstep(0.10, -0.12, d);
+        float side = saturate((q.x + 1.2) / 2.3);
+        float3 fill = ramp(side, float3(0.36, 0.20, 0.85), float3(0.25, 0.62, 0.95), float3(0.60, 0.88, 0.96), float3(1.0, 0.95, 0.80));
+        v[i] = body * fill[i] + exp(-max(d, 0) * 7) * 0.20 * fill[i];
+    }
+    v += float3(1.0, 0.75, 0.05) * exp(-pow((pill(p * float2(1, 1.25), 0.82, 0.27) - 0.015) / 0.05, 2)) * smoothstep(0.1, 1.1, p.x) * 0.8;
+    v += float3(0.9, 0.12, 0.05) * exp(-pow((pill(p * float2(1, 1.25), 0.82, 0.27) - 0.085) / 0.06, 2)) * smoothstep(-0.4, 1.0, p.x) * smoothstep(0.35, -0.2, p.y) * 0.8;
+    return v + float3(0.030, 0.028, 0.034);
+}
+float3 tubes(float2 p, float t) {
+    const float S = 0.46;
+    float3 v = float3(0.01, 0.01, 0.025);
+    float2 at = floor(p / S);
+    // Later rows stand in front of earlier ones.
+    for (int y = 2; y >= -1; y--) {
+        for (int x = -1; x <= 1; x++) {
+            float2 id = at + float2(x, y);
+            float2 c = (id + 0.5) * S;
+            float2 q = p - c;
+            float3 col = lerp(ramp(c.y * 0.45 + 0.55, float3(1.0, 0.62, 0.10), float3(1.0, 0.36, 0.42), float3(0.86, 0.38, 0.90), float3(0.46, 0.50, 1.0)), float3(0.12, 0.55, 0.45), 0.55 * smoothstep(0.9, 1.7, c.x));
+            float R = S * 0.36, L = S * (0.62 + 0.22 * sin(t * 0.9 + id.x * 1.1 + id.y * 0.7));
+            // The body goes down and away, and loses its light on the way.
+            float along = clamp(-q.y, 0, L);
+            float body = length(float2(q.x, q.y + along)) - R;
+            if (body < 0) {
+                float round_ = 1 - pow(abs(q.x) / R, 2);
+                v = col * lerp(0.62, 0.02, along / L) * (0.35 + 0.65 * round_);
+            }
+            float d = length(q) - R;
+            float rim = exp(-pow((d + 0.012) / 0.014, 2));
+            float hollow = smoothstep(0, -0.01, d);
+            v = lerp(v, col * lerp(0.95, 0.06, saturate((q.y + R) / (2 * R) * 1.25)), hollow);
+            v += lerp(col, 1, 0.45) * rim * 0.75;
+            v += col * exp(-max(d, 0) * 22) * 0.10 * (1 - hollow);
+        }
+    }
+    return v;
+}
+float3 ribbons(float2 p, float t) {
+    float y = abs(p.y);
+    float bend = 0.55 * smoothstep(0.38, 0.95, y) + 0.10 * y * y;
+    float x = p.x * 0.95 - bend * (p.y > 0 ? 1 : 1) + t * 0.10;
+    float band = frac(x * 2.3);
+    float n = floor(x * 2.3);
+    float dark = smoothstep(0.35, 1.05, y);
+    float3 c = ramp(band * 0.9 + 0.08 * sin(n), float3(0.02, 0.04, 0.16), float3(0.04, 0.22, 0.80), float3(0.20, 0.46, 1.0), float3(0.86, 0.72, 1.0));
+    float3 low = ramp(band, float3(0.01, 0.01, 0.04), float3(0.02, 0.05, 0.18), float3(0.03, 0.16, 0.50), float3(0.05, 0.28, 0.85));
+    return lerp(c, low, dark) * smoothstep(0, 0.04, band);
+}
+float3 ember(float2 p, float t) {
+    float2 c = float2(0, -0.05 + 0.03 * sin(t * 0.6));
+    float up = p.y - c.y;
+    float3 sky = lerp(float3(0.01, 0.10, 0.42), float3(0.02, 0.24, 0.66), smoothstep(1.0, -1.0, p.y));
+    // Crisp below, and lost in its own light above.
+    float w = lerp(0.008, 0.62, smoothstep(-0.30, 0.65, up));
+    float m = 1 - smoothstep(0.50 - w * 0.35, 0.50 + w, length(p - c));
+    float3 fire = ramp(up * 0.92 + 0.42, float3(0.05, 0.012, 0.03), float3(0.62, 0.16, 0.05), float3(1.0, 0.56, 0.26), float3(0.96, 0.52, 0.66));
+    return lerp(sky, fire, m);
+}
+float3 capsules(float2 p, float t) {
+    float3 v = float3(0.008, 0.008, 0.014);
+    for (int i = 0; i < 7; i++) {
+        float2 q = p - float2(0.10 * sin(t * 0.7 + i * 0.8), 0.78 - i * 0.26);
+        float d = pill(q, 0.62, 0.235);
+        float3 tint = ramp(i / 6.0, float3(0.45, 0.78, 1.0), float3(0.66, 0.62, 1.0), float3(1.0, 0.60, 0.86), float3(1.0, 0.72, 0.52));
+        float in_ = smoothstep(0.004, -0.004, d);
+        v += tint * in_ * (0.05 + 0.40 * exp(-q.x * q.x * 5.5) * smoothstep(-0.24, 0.24, q.y));
+        v += tint * exp(-pow(d / 0.007, 2)) * (0.22 + 0.45 * smoothstep(-0.2, 0.24, q.y));
+    }
+    return v;
+}
+float3 oil(float2 p, float t) {
+    float2 q = p * 0.75 + float2(0, t * 0.03);
+    float2 u = q + (float2(flows(q * 1.1 + 3, 3), flows(q * 1.1 + 13 - t * 0.06, 3)) - 0.5) * 3.0;
+    u += (float2(flows(u * 1.4 + 5, 2), flows(u * 1.4 + 23, 2)) - 0.5) * 1.3;
+    float n = flows(u, 3), m = flows(u * 1.6 + 40, 3);
+    float3 c = 0.5 + 0.5 * cos(2 * PI * (n * 2.6 + float3(0.02, 0.36, 0.62)));
+    c = lerp(c, c * float3(1.0, 0.45, 1.15), 0.55);
+    float film = smoothstep(0.42, 0.66, m) * (0.55 + 0.55 * smoothstep(0.2, 0.9, abs(frac(n * 9) - 0.5) * 2));
+    return c * film + float3(0.018, 0.012, 0.04);
+}
+float3 moons(float2 p, float t) {
+    float3 v = float3(0.006, 0.006, 0.012);
+    for (int i = 0; i < 2; i++) {
+        float s = i == 0 ? 1 : -1;
+        float2 q = (p - float2(0, 0.41 * s)) * s;
+        q.x += 0.05 * sin(t * 0.6);
+        float d = length(q) - 0.385;
+        // Its light is dragged away to one side, blue first.
+        for (int k = 0; k < 3; k++) {
+            float2 o = q - float2(0, 0.035 * (k - 1));
+            float away_ = max(o.x, 0);
+            float edge = smoothstep(0.42 + away_ * 0.10, 0.10, length(float2(min(o.x, 0), o.y - 0.03)));
+            v[k] += edge * step(0, q.y + 0.0) * exp(-away_ * lerp(2.9, 1.25, k * 0.5)) * float3(0.50, 0.48, 0.85)[k] * smoothstep(-0.36, 0.2, q.x);
+        }
+        float3 skin = ramp(q.x * 1.1 + 0.52 + q.y * 0.25, float3(0.32, 0.55, 0.95), float3(0.88, 0.93, 1.0), float3(1.0, 0.86, 0.74), float3(0.92, 0.50, 0.42));
+        v = lerp(v, skin * (0.62 + 0.45 * smoothstep(0.38, -0.2, q.y)), smoothstep(0.006, -0.006, d));
+    }
+    return v;
+}
+float3 echo_(float2 p, float t) {
+    float3 v = lerp(float3(0.05, 0.03, 0.015), float3(0.10, 0.02, 0.10), saturate(p.x * 0.3 + 0.5));
+    for (int i = 0; i < 9; i++) {
+        float k = i / 8.0;
+        float x = -0.98 + i * 0.245 + 0.02 * sin(t * 1.3 - i * 0.7);
+        float tall = lerp(0.30, 0.50, sin(k * PI)) * lerp(1.0, 0.62, k * k) * (0.92 + 0.10 * sin(t * 1.6 - i * 0.9));
+        float wide = lerp(0.24, 0.028, pow(k, 0.7));
+        float2 q = (p - float2(x, 0)) / float2(wide, tall);
+        float d = length(q);
+        float3 c = ramp(k * 1.05, float3(1.0, 0.42, 0.30), float3(1.0, 0.34, 0.70), float3(0.60, 0.36, 1.0), float3(0.18, 0.22, 0.95));
+        float lit = smoothstep(1.06, 0.80, d) * (0.45 + 0.55 * smoothstep(-0.9, 0.9, q.x));
+        v = lerp(v, c, lit * 0.92) + c * exp(-max(d - 1, 0) * 3.6) * 0.09;
+    }
+    return v;
+}
+float3 hoop(float2 p, float t) {
+    float3 v = lerp(float3(0.05, 0.012, 0.03), float3(0.015, 0.01, 0.03), length(p) * 0.7);
+    p = spin(p, 0.12 * sin(t * 0.4));
+    for (int i = 0; i < 26; i++) {
+        float k = i / 25.0;
+        float2 q = (p - float2(0.05 * sin(t * 0.9 + k * 3), lerp(-0.36, 0.36, k))) / float2(0.72, 0.42);
+        float d = abs(length(q) - 1) * 0.5;
+        float3 c = ramp(k, float3(1.0, 0.86, 0.16), float3(1.0, 0.58, 0.06), float3(1.0, 0.26, 0.10), float3(0.86, 0.06, 0.16));
+        v = lerp(v, c * (0.80 + 0.25 * q.y), smoothstep(0.036, 0.028, d));
+    }
+    return v;
+}
+float3 lamp(float2 p, float t) {
+    float3 v = float3(0.045, 0.045, 0.062);
+    for (int i = 0; i < 13; i++) {
+        // Sheets of light, each a little wider and lower than the one before it.
+        float k = i / 12.0;
+        float top = 0.86, low = lerp(-0.34, -0.80, k);
+        float y = saturate((top - p.y) / (top - low));
+        float half_ = lerp(0.09, lerp(1.05, 0.52, k) + 0.03 * sin(t + k * 4), y);
+        float in_ = smoothstep(half_ + 0.006, half_ - 0.006, abs(p.x)) * step(p.y, top) * step(low, p.y);
+        float3 c = y < 0.5 ? ramp(y * 2, float3(0.80, 1.0, 1.0), float3(0.15, 0.55, 1.0), float3(0.20, 0.10, 0.62), float3(0.42, 0.10, 0.50))
+                           : ramp(y * 2 - 1, float3(0.42, 0.10, 0.50), float3(0.95, 0.16, 0.22), float3(1.0, 0.62, 0.20), float3(1.0, 0.92, 0.62));
+        v = lerp(v, c, in_ * lerp(0.34, 0.12, k));
+    }
+    return v + float3(1.0, 0.25, 0.12) * blob(p, float2(0, -0.62), 1.6) * 0.10;
+}
+float3 well(float2 p, float t) {
+    float2 q = float2(p.x, (p.y + 0.18) * 2.1);
+    float r = length(q);
+    float drop = sin(r * 7.5 - t * 1.4) * exp(-r * 0.75);
+    float fine = 0.5 + 0.5 * sin((r + drop * 0.10) * 95 + p.y * 22);
+    float3 c = ramp(0.5 + drop * 0.62 + (p.y + 0.2) * 0.30, float3(1.0, 0.64, 0.80), float3(0.72, 0.42, 0.96), float3(0.24, 0.20, 0.90), float3(0.04, 0.03, 0.30));
+    return c * lerp(0.42, 1.05, smoothstep(0.25, 0.75, fine)) * lerp(1, 0.35, smoothstep(0.9, 2.2, r));
+}
+float3 relief(float2 p, float t) {
+    float2 q = p * 0.85 + 3;
+    q += (float2(flows(q * 0.8 + t * 0.05, 2), flows(q * 0.8 + 9, 2)) - 0.5) * 1.3;
+    float h = flows(q, 3);
+    float l = abs(frac(h * 17 - t * 0.12) - 0.5) * 2;
+    float3 c = ramp((h - 0.25) * 1.9, float3(0.05, 0.22, 0.30), float3(0.62, 0.06, 0.16), float3(1.0, 0.30, 0.34), float3(1.0, 0.80, 0.80));
+    float keep = smoothstep(0.32, 0.55, flows(q * 0.6 + 20, 2));
+    return float3(0.02, 0.035, 0.05) + c * smoothstep(0.62, 0.94, l) * lerp(0.16, 1.0, keep) + c * 0.10 * keep;
+}
+float3 prisms(float2 p, float t) {
+    const float W = 0.60;
+    float2 q = spin(p, 0.0);
+    float n = floor(q.x / W + 0.5);
+    q.x -= n * W;
+    float shift = frac(n * 0.5) > 0.25 ? 0.80 : 0.0;
+    q.y += shift + t * 0.05 * (frac(n * 0.5) > 0.25 ? 1 : -1);
+    q.y -= round(q.y / 1.6) * 1.6;
+    float d = pill(q.yx, 0.50, 0.275);
+    float in_ = smoothstep(0.004, -0.004, d);
+    float depth = saturate(-d / 0.275);
+    float3 v = ramp(depth * 0.85 + 0.25 * sin(q.y * 2.4 + n), float3(0.10, 0.12, 0.75), float3(0.05, 0.05, 0.48), float3(0.02, 0.02, 0.18), float3(0.03, 0.02, 0.12)) * in_;
+    float side = q.x * (frac(n * 0.5) > 0.25 ? 1 : -1);
+    v += prism(saturate(depth * 2.5)) * in_ * smoothstep(-0.02, 0.26, side) * 0.85;
+    v += float3(0.55, 0.60, 1.0) * exp(-pow(d / 0.010, 2)) * 0.35;
+    return v + float3(0.006, 0.004, 0.02);
+}
+float3 aura(float2 p, float t) {
+    float r = length(p * float2(0.86, 1)) + (flows(p * 1.1 + t * 0.10, 2) - 0.5) * 0.22;
+    float3 v = ramp(r * 0.72, float3(1.0, 0.80, 0.42), float3(1.0, 0.30, 0.30), float3(0.62, 0.10, 0.62), float3(0.06, 0.06, 0.34));
+    v = lerp(v, float3(0.02, 0.02, 0.09), smoothstep(1.15, 2.0, r));
+    // A dark sun in the middle of it.
+    float hole_ = smoothstep(0.24, 0.34, r);
+    return lerp(float3(0.03, 0.01, 0.05), v, hole_);
+}
+
+float3 scene(int which, float2 p, float t) {
     [branch] switch (which) {
     case 1: return haze(p, t);
     case 2: return planet(p, t);
@@ -364,6 +604,22 @@ float scene(int which, float2 p, float t) {
     case 11: return bloom(p, t);
     case 12: return eclipse(p, t);
     case 13: return smoke(p, t);
+    case 15: return mist(p, t);
+    case 16: return orbs(p, t);
+    case 17: return spectrum(p, t);
+    case 18: return tubes(p, t);
+    case 19: return ribbons(p, t);
+    case 20: return ember(p, t);
+    case 21: return capsules(p, t);
+    case 22: return oil(p, t);
+    case 23: return moons(p, t);
+    case 24: return echo_(p, t);
+    case 25: return hoop(p, t);
+    case 26: return lamp(p, t);
+    case 27: return well(p, t);
+    case 28: return relief(p, t);
+    case 29: return prisms(p, t);
+    case 30: return aura(p, t);
     default: return peaks(p, t);
     }
 }
@@ -419,8 +675,7 @@ float4 light(float4 at : SV_Position) : SV_Target {
     float v;
     if (source.z > 0.5) {
         q = (q - float2(place.y * aspect, place.z)) / zoom;
-        v = scene((int)source.z, q, extra.y);
-        col = v;
+        col = scene((int)source.z, q, extra.y);
     } else {
         // Fill the screen or show all of the picture.
         float pa = source.x / max(source.y, 1);
@@ -536,7 +791,8 @@ float4 dots(float4 at : SV_Position) : SV_Target {
         float t = lerp(0.5, threshold(c, pattern), dot0.z);
         if (paint.x > 0.5) {
             float k = paint.y - 1;
-            out_ = floor(saturate(cell.rgb) * k + t) / k;
+            // What is almost black is black, or a dark ground would be full of grey dots.
+            out_ = floor(saturate((cell.rgb - 0.035) / 0.965) * k + t) / k;
         } else {
             out_ = colour(floor(saturate(cell.a) * n + t));
         }

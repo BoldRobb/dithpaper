@@ -1,27 +1,19 @@
-"""Draws the icon: a sun of dots over a wave, one drawing for each size. Needs Pillow."""
+"""Makes the icon and the logo from `icon.toml`. Needs Pillow.
+py tools/icon.py target/release/dithpaper.exe"""
 from PIL import Image, ImageDraw
-import io, math, struct, sys
+import io, pathlib, struct, subprocess, sys, tempfile
 
-BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
-INKS = [(18, 7, 34), (91, 35, 168), (164, 104, 230), (255, 196, 236)]
+here = pathlib.Path(__file__).parent
+res = here.parent / "crates/app/res"
 
 
 def draw(size):
+    # Fewer dots for small sizes, so that each stays a dot.
     n = 16 if size <= 24 else 24 if size <= 48 else 32
-    k = 8
-    im = Image.new("RGBA", (n * k, n * k), INKS[0] + (255,))
-    d = ImageDraw.Draw(im)
-    for y in range(n):
-        for x in range(n):
-            u, v = (x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1
-            r = math.hypot(u, v + 0.12)
-            light = max(0.0, 1.05 - ((u + 0.25) ** 2 + (v + 0.42) ** 2) * 0.9) if r < 0.62 else max(0.0, 0.30 - (r - 0.62) * 0.7)
-            wave = 0.42 + 0.13 * math.sin(u * 4.2 + 0.6)
-            if v > wave:
-                light = 0.62 - (v - wave) * 1.1
-            i = min(3, int(max(0.0, min(0.999, light)) * 3 + (BAYER[y % 4][x % 4] + 0.5) / 16))
-            d.rectangle((x * k, y * k, x * k + k - 1, y * k + k - 1), fill=INKS[i] + (255,))
-    im = im.resize((size * 4, size * 4), Image.NEAREST)
+    with tempfile.TemporaryDirectory() as d:
+        out = pathlib.Path(d) / "icon.png"
+        subprocess.run([sys.argv[1], "--render", str(here / "icon.toml"), str(out), str(n * 8), str(n * 8)], check=True)
+        im = Image.open(out).convert("RGBA").resize((size * 4, size * 4), Image.NEAREST)
     mask = Image.new("L", im.size, 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, size * 4 - 1, size * 4 - 1), size * 0.9, fill=255)
     im.putalpha(mask)
@@ -35,11 +27,10 @@ for s in sizes:
     draw(s).save(b, "PNG")
     parts.append(b.getvalue())
 at = 6 + 16 * len(sizes)
-with open(sys.argv[1], "wb") as f:
+with open(res / "dithpaper.ico", "wb") as f:
     f.write(struct.pack("<HHH", 0, 1, len(sizes)))
     for s, p in zip(sizes, parts):
         f.write(struct.pack("<BBBBHHII", s % 256, s % 256, 0, 0, 1, 32, len(p), at))
         at += len(p)
     f.writelines(parts)
-if len(sys.argv) > 2:
-    draw(256).save(sys.argv[2])
+(res / "logo.png").write_bytes(parts[-1])

@@ -2,6 +2,7 @@
 pub mod desktop;
 pub mod ear;
 pub mod install;
+pub mod programs;
 pub mod screens;
 pub mod tray;
 pub mod util;
