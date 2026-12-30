@@ -1,0 +1,14 @@
+name: An idea
+description: Something Dithpaper should do. Puedes escribir en español.
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do that you cannot do now?
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it look or work?
+      description: Pictures from elsewhere are welcome.

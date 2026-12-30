@@ -1,0 +1,12 @@
+[package]
+name = "smooth-shapes"
+description = "Colours, palettes taken from a wallpaper, and rectangles"
+version = "0.7.1"
+edition.workspace = true
+rust-version.workspace = true
+authors = ["Smooth contributors"]
+repository = "https://github.com/fursonek/smooth"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+serde.workspace = true

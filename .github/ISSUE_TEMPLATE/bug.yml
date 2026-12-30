@@ -1,0 +1,47 @@
+name: Something does not work
+description: Tell us what went wrong. Puedes escribir en español.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: A picture or a short film helps a lot.
+    validations: { required: true }
+  - type: textarea
+    id: how
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Choose “Eclipse”
+        2. Play a song
+        3. …
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version of Dithpaper, placeholder: "0.1.0, under About" }
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes: { label: Windows, placeholder: "Build number, from winver" }
+    validations: { required: true }
+  - type: input
+    id: card
+    attributes: { label: Graphics card and monitors, placeholder: "Radeon RX 6600, 1920×1080 at 100 % and 2560×1440 at 125 %" }
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where?
+      options: [The desktop, Gallery or editor, Sound and music, Pictures or videos, Something else]
+  - type: textarea
+    id: file
+    attributes:
+      label: The wallpaper, if only one is affected
+      description: Its file from %LOCALAPPDATA%\Dithpaper\wallpapers
+      render: toml
+  - type: textarea
+    id: crash
+    attributes:
+      label: crash.txt, if Dithpaper ended by itself
+      description: "%LOCALAPPDATA%\\Dithpaper\\crash.txt"
+      render: text

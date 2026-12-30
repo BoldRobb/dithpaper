@@ -1,0 +1,14 @@
+[package]
+name = "dithpaper-engine"
+description = "Turns pictures, videos and scenes into moving dots on the graphics card"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dithpaper-core.workspace = true
+smooth-shapes.workspace = true
+windows.workspace = true
+windows-core.workspace = true

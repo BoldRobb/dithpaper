@@ -1,0 +1,24 @@
+name: A wallpaper for the gallery
+description: Share one you have made. Puedes escribir en español.
+labels: [wallpaper]
+body:
+  - type: textarea
+    id: picture
+    attributes:
+      label: What it looks like
+      description: The disk button in the editor saves a picture.
+    validations: { required: true }
+  - type: textarea
+    id: file
+    attributes:
+      label: Its file
+      description: The share button on a wallpaper saves it.
+      render: toml
+    validations: { required: true }
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Rights
+      options:
+        - label: It is made from a scene, not from a picture or a video, and may be published with Dithpaper under GPL-3.0.
+          required: true

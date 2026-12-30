@@ -1,0 +1,9 @@
+[package]
+name = "smooth-motion"
+description = "Interruptible springs and motion tokens"
+version = "0.7.1"
+edition.workspace = true
+rust-version.workspace = true
+authors = ["Smooth contributors"]
+repository = "https://github.com/fursonek/smooth"
+license = "MIT OR Apache-2.0"

@@ -1,0 +1,14 @@
+[package]
+name = "dithpaper-paint"
+description = "Text, boxes and icons with Direct2D"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+smooth-shapes.workspace = true
+windows.workspace = true
+windows-core.workspace = true
+windows-numerics.workspace = true
