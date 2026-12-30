@@ -3,6 +3,10 @@
 <p align="center">Fondos hechos de puntos que se mueven con tu música, para Windows 11.</p>
 <p align="center"><a href="../../releases/latest">Descargar</a> · <a href="README.md">English</a> · <a href="docs/SETTINGS.md">Todos los ajustes</a> · <a href="CHANGELOG.md">Novedades</a></p>
 
+https://github.com/user-attachments/assets/8f0b65c7-f8b4-46f3-993d-7cd02c752be9
+
+<p align="center"><sub>Con sonido se disfruta más. También <a href="../../releases/download/v0.1.0/dithpaper-promo-es.mp4">en 1080p</a> y <a href="../../releases/download/v0.1.0/dithpaper-promo-en.mp4">en inglés</a>.</sub></p>
+
 Dithpaper pone una imagen viva detrás de los iconos del escritorio y la dibuja con [dithering](https://es.wikipedia.org/wiki/Tramado), el viejo arte de lograr muchos tonos con
 pocos colores. Cuando suena algo, el sonido recorre la imagen como ondas. Cuando no suena nada, se queda quieta y no gasta.
 
@@ -34,7 +38,7 @@ sonido, con un interruptor para cada uno. También puedes dejar que cuente todo.
 **Un editor** con vista previa en vivo. Eliges la imagen en una galería que muestra cómo se vería cada una, y luego cambias tamaño, forma y patrón de los puntos, hasta ocho colores o los de la imagen, resplandor, contraste y todo lo que hace la música. *Ritmo de prueba* toca una
 batería muda por si no tienes música a la mano. Los cambios se guardan solos y <kbd>Ctrl</kbd>+<kbd>Z</kbd> los deshace. Los fondos incluidos nunca se modifican: se crea una copia.
 
-![El editor](docs/images/editor.png)
+https://github.com/user-attachments/assets/c549bcc8-3647-4256-9935-64ea6c7187dc
 
 - **Ocho patrones:** Bayer 2×2, 4×4 y 8×8, ruido azul, periódico, líneas, grano y puntos que crecen
 - **Cinco formas:** cuadrados, círculos, rombos, cruces y las letras que elijas, como en una terminal vieja
@@ -67,7 +71,7 @@ Compilación final, Ryzen 7 9700X, Radeon RX 6600, Windows 11 build 26300, monit
 
 | | |
 |---|---|
-| Programa | 1.3 MB, sin nada más |
+| Programa | 1.5 MB, sin nada más |
 | Memoria privada | unos 50 MB; más con la ventana abierta |
 | Los dos monitores bailando | 3 % de un núcleo y cerca del 10 % de la tarjeta gráfica |
 | En silencio | 0.03 % de un núcleo; no se dibuja ningún cuadro |

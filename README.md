@@ -3,6 +3,10 @@
 <p align="center">Wallpapers made of dots that move with your music, for Windows 11.</p>
 <p align="center"><a href="../../releases/latest">Download</a> · <a href="README.es.md">Español</a> · <a href="docs/SETTINGS.md">All settings</a> · <a href="CHANGELOG.md">What is new</a></p>
 
+https://github.com/user-attachments/assets/961449d0-fd4f-402d-a9d0-dc4b3da6dbfc
+
+<p align="center"><sub>Turn the sound on. Also <a href="../../releases/download/v0.1.0/dithpaper-promo-en.mp4">in 1080p</a> and <a href="../../releases/download/v0.1.0/dithpaper-promo-es.mp4">in Spanish</a>.</sub></p>
+
 Dithpaper puts a living picture behind the icons of your desktop and draws it with [dithering](https://en.wikipedia.org/wiki/Dither), the old art of making many
 shades from a few colours. When something plays, it travels over the picture as waves. When nothing plays, it stands still and costs nothing.
 
@@ -34,7 +38,7 @@ sound, with a switch for each. Or let everything count.
 **An editor** with a live preview. Choose the picture from a shelf that shows each one the way it would look, then change size, shape and pattern of the dots, up to eight colours, or those of the picture, glow, contrast, and everything the music does. *Test beat* plays a silent
 drum if you have no music at hand. What you change is saved by itself, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back. Ours are never overwritten: you get a copy.
 
-![The editor](docs/images/editor.png)
+https://github.com/user-attachments/assets/fb55d2c0-e8e0-407a-a25c-00f118f3f599
 
 - **Eight patterns:** Bayer 2×2, 4×4 and 8×8, blue noise, newspaper, lines, grain, and dots that grow
 - **Five shapes:** squares, circles, diamonds, crosses, and letters of your choice, as on an old terminal
@@ -99,7 +103,7 @@ Release build, Ryzen 7 9700X, Radeon RX 6600, Windows 11 build 26300, monitors o
 
 | | |
 |---|---|
-| Program file | 1.3 MB, nothing beside it |
+| Program file | 1.5 MB, nothing beside it |
 | Memory (private) | about 50 MB; more while the window is open |
 | Both monitors dancing | 3 % of one core, about 10 % of the graphics card |
 | In silence | 0.03 % of one core; no frame is drawn |
