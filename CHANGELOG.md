@@ -1,6 +1,6 @@
 # What is new
 
-## Unreleased
+## 0.1.1
 
 - The wallpaper stays in its place when a monitor of several goes to sleep and comes back.
 
