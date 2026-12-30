@@ -76,6 +76,10 @@ pub fn reg_delete_tree(root: HKEY, path: &str) {
 pub fn dark() -> bool {
     reg_u32(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme") != Some(1)
 }
+/// The colour chosen in Windows, as `0xrrggbb`.
+pub fn accent() -> Option<u32> {
+    reg_u32(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\DWM", "AccentColor").map(|c| c.swap_bytes() >> 8)
+}
 pub fn transparency() -> bool {
     reg_u32(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency") != Some(0)
 }

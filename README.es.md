@@ -17,12 +17,12 @@ Es un solo programa nativo escrito en Rust. Sin navegador adentro, sin servicios
 
 | | |
 |---|---|
-| **Ondas** | el sonido recorre la imagen desde un punto o una orilla, y los puntos se juntan a su paso |
+| **Ondas** | el sonido recorre la imagen desde un punto o una orilla, y los puntos se juntan a su paso; en aros, picos, pétalos, esquinas o rasgadas, delgadas o anchas, torcidas, girando y con color propio |
 | **Pulso** | los bajos encienden las zonas claras y los agudos sueltan puntos |
 | **Agua** | la imagen misma se ondula |
-| **Ecualizador** | barras de puntos en una orilla |
+| **Ecualizador** | barras, picos, colinas, una línea o bloques, en una orilla o alrededor de un punto |
 
-**Una galería** de 32 fondos dibujados en vivo por la tarjeta gráfica: la mitad brilla con sus propios colores y los demás son escenas con una paleta que puedes cambiar. Pasa el mouse sobre uno y baila, aunque no haya música. Cada monitor puede tener el suyo.
+**Una galería** de 34 fondos dibujados en vivo por la tarjeta gráfica: la mitad brilla con sus propios colores y los demás son escenas con una paleta que puedes cambiar. Pasa el mouse sobre uno y baila, aunque no haya música. Cada monitor puede tener el suyo.
 
 **Escucha solo lo que tú quieras.** De entrada solo cuentan los reproductores, los que Windows muestra con botones de pausa y siguiente: un juego o una llamada no mueven el fondo. *Ajustes → Programas* lista todo lo que tiene
 sonido, con un interruptor para cada uno. También puedes dejar que cuente todo.

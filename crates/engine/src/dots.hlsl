@@ -14,7 +14,12 @@ cbuffer Now : register(b0) {
     float4 pulse;   // bass, sparkle, zoom, letters
     float4 water;   // amount, scale, phase, 0
     float4 bars;    // edge, count, height, gap
-    float4 bars2;   // strength, mirror, 0, 0
+    float4 bars2;   // strength, mirror, style, colour of its own
+    float4 ring;    // of the equaliser: radius, x, y, turn
+    float4 front;   // outline of the waves, how many peaks, how far they stick out, turn
+    float4 crest;   // twist, thin line, waves for each beat, space between them
+    float4 tint;    // colour of the waves, how much of it
+    float4 barsInk; // colour of the equaliser; w: how much waves bend the picture
     float4 heard;   // bass, middle, treble, all
     float4 ink[8];
 };
@@ -626,40 +631,89 @@ float3 scene(int which, float2 p, float t) {
 
 // ---- the music on its way over the picture ----
 
-// How far a point is from where the waves set out, in heights of the screen.
-float away(float2 p, float aspect) {
-    int from = (int)origin.x;
-    if (from == 1) return (p.x + aspect) * 0.5;
-    if (from == 2) return (aspect - p.x) * 0.5;
-    if (from == 3) return (p.y + 1) * 0.5;
-    if (from == 4) return (1 - p.y) * 0.5;
-    return length(p - float2(origin.y * aspect, origin.z)) * 0.5;
+// How far a wave sticks out here, 0 to 1. There is one peak at each whole `u`.
+float peak(int form, float u) {
+    if (form == 2) return 0.5 + 0.5 * cos(u * 2 * PI);
+    if (form == 4) {
+        // As many as there are, and then the same again, so that a ring closes.
+        float n = front.y * 2, i = floor(u * 2);
+        return lerp(hash(float2(i - n * floor(i / n), 7)), hash(float2(i + 1 - n * floor((i + 1) / n), 7)), frac(u * 2));
+    }
+    return pow(abs(frac(u) * 2 - 1), form == 1 ? 1.7 : 1);
+}
+// How far a point is from where the waves set out, in heights of the screen, and which way they go. Where a peak is, they get
+// farther in the same time.
+float away(float2 p, float aspect, out float2 dir) {
+    int from = (int)origin.x, form = (int)front.x;
+    if (from > 0) {
+        dir = from == 1 ? float2(1, 0) : from == 2 ? float2(-1, 0) : from == 3 ? float2(0, 1) : float2(0, -1);
+        float d = (dot(p, dir) + (from < 3 ? aspect : 1)) * 0.5;
+        if (form == 0) return d;
+        float u = ((from < 3 ? p.y : p.x) * 0.5 + front.w + crest.x * d) * front.y * 0.5;
+        return max(d - front.z * 0.3 * peak(form, u), 0);
+    }
+    float2 q = p - float2(origin.y * aspect, origin.z);
+    float r = length(q) * 0.5;
+    dir = q / max(r * 2, 1e-4);
+    if (form == 0) return r;
+    float u = (atan2(q.x, q.y) / (2 * PI) + front.w + crest.x * r * 0.5) * front.y;
+    if (form == 3) return r * lerp(1, cos((frac(u) - 0.5) * 2 * PI / front.y), front.z);
+    return r / (1 + front.z * 1.6 * peak(form, u));
 }
 float4 back(float steps) {
     return past.SampleLevel(smooth_, float2((steps + 0.5 + origin.w) / PAST, 0.5), 0) * step(steps, PAST - 1);
 }
+// How much the outline matters. A swell as long as the music is loud has none that could be seen, so one with peaks is thinner.
+float edged() {
+    return lerp(front.x > 0 ? 0.75 : 0, 1, crest.y);
+}
 // What was heard when the wave that is here now set out.
 float4 passing(float d) {
-    float s = d * wave.z, w = 0.5 + wave.y * 9;
-    return (back(s) * 2 + back(s + w) + back(max(s - w, 0))) * 0.25;
+    float s = d * wave.z, w = 0.5 + wave.y * 9, k = 1;
+    float4 most = 0;
+    for (int i = 0; i < (int)crest.z && s >= 0; i++) {
+        float4 now = back(s), e = (now * 2 + back(s + w) + back(max(s - w, 0))) * 0.25;
+        // A line is where it has just become louder.
+        if (edged() > 0) e = lerp(e, saturate((now - back(s + 3 + wave.y * 5)) * 2), edged());
+        most = max(most, e * k);
+        k *= 0.8;
+        s -= crest.w * wave.z;
+    }
+    return most;
 }
 
+float loudness(float k) {
+    if (bars2.y > 0.5) k = abs(k * 2 - 1);
+    return loud.SampleLevel(smooth_, float2((saturate(k) * (BARS - 1) + 0.5) / BARS, 0.5), 0) * bars.z;
+}
 float bar(float2 at) {
     // `at.x` runs along the edge, `at.y` away from it, both 0 to 1.
+    if (at.y < 0) return 0;
+    int style = (int)bars2.z;
     float n = bars.y;
-    float x = at.x * n, i = floor(x);
-    float k = (i + 0.5) / n;
-    if (bars2.y > 0.5) k = abs(k * 2 - 1);
-    float h = loud.SampleLevel(smooth_, float2((k * (BARS - 1) + 0.5) / BARS, 0.5), 0) * bars.z;
-    float f = abs(frac(x) - 0.5) * 2;
-    return step(f, 1 - bars.w) * step(at.y, h) * lerp(1.0, 0.55, at.y / max(h, 1e-4));
+    float x = at.x * n;
+    float h = loudness(style == 2 || style == 3 ? at.x : (floor(x) + 0.5) / n);
+    if (style == 3) {
+        // Between its neighbours, so that a steep line has no holes.
+        float a = loudness(at.x - 1.5 / grid.x), b = loudness(at.x + 1.5 / grid.x), thick = max(1.2 / grid.y, 0.004);
+        return step(min(a, b) - thick, at.y) * step(at.y, max(a, b) + thick) * step(0.001, h);
+    }
+    float f = abs(frac(x) - 0.5) * 2 / max(1 - bars.w, 0.01), fade = lerp(1.0, 0.55, at.y / max(h, 1e-4));
+    if (style == 1) return step(at.y, h * (1 - f)) * fade;
+    if (style == 2) return step(at.y, h) * fade;
+    if (style == 4) {
+        float each = max(4 / grid.y, 0.022), i = floor(at.y / each);
+        return step(f, 1) * step((i + 0.5) * each, h) * step(frac(at.y / each), 0.7);
+    }
+    return step(f, 1) * step(at.y, h) * fade;
 }
 
 float4 light(float4 at : SV_Position) : SV_Target {
     float2 uv = at.xy / grid.xy;
     float aspect = grid.x / grid.y;
     float2 p = float2((uv.x * 2 - 1) * aspect, 1 - uv.y * 2);
-    float d = away(p, aspect);
+    float2 dir;
+    float d = away(p, aspect, dir);
     float4 w = passing(d) * exp(-d * (1 - wave.w) * 2.2);
     float far = lerp(0.30, 1, smoothstep(0, 0.2, d));
 
@@ -670,6 +724,7 @@ float4 light(float4 at : SV_Position) : SV_Target {
         float len = lerp(16, 3, water.y);
         q += swell * float2(sin(p.y * len + water.z * 3.1 + sin(p.x * len * 0.6 + water.z)), cos(p.x * len * 0.9 - water.z * 2.6 + sin(p.y * len * 0.5 - water.z * 1.3)));
     }
+    q -= dir * barsInk.w * far * (w.x * 0.75 + w.y * 0.35) * 0.22;
     float zoom = place.x * (1 + pulse.z * 0.22 * heard.x);
     float3 col;
     float v;
@@ -697,12 +752,15 @@ float4 light(float4 at : SV_Position) : SV_Target {
     col = lerp(v, col, tone.w);
 
     float shine = 1;
-    float before = v;
+    float before = v, own = 0, ownBar = 0;
     if (wave.x > 0) {
         float hit = w.x * 0.75 + w.y * 0.35;
-        // A crest makes room for more dots, and what follows it takes some away.
-        float dip = back(d * wave.z + 9).x * exp(-d * (1 - wave.w) * 2.2);
-        v += wave.x * far * (hit * (0.16 + 0.62 * v) - dip * 0.20 * v);
+        own = saturate(hit * 1.5 * far) * tint.w;
+        // A crest makes room for more dots, and what follows it takes some away. Around an outline all of it becomes darker,
+        // or nobody would see one on a light picture.
+        float dip = back(d * wave.z + 9).x * exp(-d * (1 - wave.w) * 2.2) * (1 - edged());
+        dip += saturate(heard.w * 1.6) * edged() * saturate(1 - hit * 2) * 2;
+        v += wave.x * far * (hit * (0.16 + 0.24 * edged() + 0.62 * v) - dip * 0.20 * v);
     }
     v += pulse.x * heard.x * smoothstep(0.25, 0.9, v) * 0.55;
     if (pulse.y > 0) {
@@ -717,6 +775,7 @@ float4 light(float4 at : SV_Position) : SV_Target {
     v *= 1 - extra.x * smoothstep(0.35, 1.05, edge);
     shine = v / max(before, 0.02);
     col = before > 0.02 ? col * shine : v;
+    col = lerp(col, tint.rgb * max(saturate(v), own * 0.6), own);
 
     if (bars2.x > 0) {
         int e = (int)bars.x;
@@ -725,11 +784,17 @@ float4 light(float4 at : SV_Position) : SV_Target {
         if (e == 1 || e == 4) b = max(b, bar(float2(uv.x, uv.y)));
         if (e == 2) b = bar(float2(1 - uv.y, uv.x));
         if (e == 3) b = bar(float2(1 - uv.y, 1 - uv.x));
-        float3 top = ink[max((int)paint.z - 1, 0)].rgb;
+        if (e == 5) {
+            float2 c = p - float2(ring.y * aspect, ring.z);
+            b = bar(float2(frac(atan2(c.x, c.y) / (2 * PI) + 0.5 + ring.w), length(c) * 0.5 - ring.x));
+        }
+        float3 top = bars2.w > 0.5 ? barsInk.rgb : ink[max((int)paint.z - 1, 0)].rgb;
         col = lerp(col, top, b * bars2.x);
+        ownBar = b * bars2.x * bars2.w;
         v = lerp(v, max(v, 0.55 + 0.45 * b), b > 0 ? bars2.x : 0);
     }
-    return float4(saturate(col), saturate(v));
+    // With a palette the colour comes from the light alone, so there is room to say what has one of its own.
+    return float4(paint.x > 0.5 ? saturate(col) : float3(own, ownBar, 0), saturate(v));
 }
 
 // ---- dots ----
@@ -763,6 +828,14 @@ float3 colour(float i) {
     return ink[clamp((int)i, 0, (int)paint.z - 1)].rgb;
 }
 
+// The colour of a dot, which may belong to a wave or to the equaliser.
+float3 inked(float i, float4 cell, int2 c) {
+    if (paint.x > 0.5 || i < 1) return colour(i);
+    float t = bayer(c.yx + 1, 2);
+    if (cell.g <= t && cell.r <= t) return colour(i);
+    return lerp(colour(0), cell.g > t ? barsInk.rgb : tint.rgb, lerp(0.4, 1, i / (paint.z - 1)));
+}
+
 float4 dots(float4 at : SV_Position) : SV_Target {
     int2 c = (int2)floor(at.xy / grid.z);
     float2 f = frac(at.xy / grid.z) * 2 - 1;
@@ -774,12 +847,12 @@ float4 dots(float4 at : SV_Position) : SV_Target {
     if (shape == 4) {
         float i = floor(saturate(cell.a) * (pulse.w - 0.001));
         float g = glyphs.SampleLevel(smooth_, float2((i + (f.x * 0.5 + 0.5)) / pulse.w, f.y * 0.5 + 0.5), 0);
-        float3 on = paint.x > 0.5 ? cell.rgb / max(max(cell.r, max(cell.g, cell.b)), 0.05) * saturate(cell.a * 1.4 + 0.1) : colour(max(ceil(cell.a * n), 1));
+        float3 on = paint.x > 0.5 ? cell.rgb / max(max(cell.r, max(cell.g, cell.b)), 0.05) * saturate(cell.a * 1.4 + 0.1) : inked(max(ceil(cell.a * n), 1), cell, c);
         out_ = lerp(ground, on, g);
     } else if (pattern == 7) {
         // Newspapers print dots of one colour in many sizes.
         float s = saturate(cell.a) * n, i = min(floor(s), n - 1);
-        float3 lo = colour(i), hi = colour(i + 1);
+        float3 lo = inked(i, cell, c), hi = inked(i + 1, cell, c);
         if (paint.x > 0.5) {
             lo = ground;
             hi = cell.rgb / max(cell.a, 0.05) * lerp(0.5, 1, cell.a);
@@ -794,7 +867,7 @@ float4 dots(float4 at : SV_Position) : SV_Target {
             // What is almost black is black, or a dark ground would be full of grey dots.
             out_ = floor(saturate((cell.rgb - 0.035) / 0.965) * k + t) / k;
         } else {
-            out_ = colour(floor(saturate(cell.a) * n + t));
+            out_ = inked(min(floor(saturate(cell.a) * n + t), n), cell, c);
         }
         out_ = lerp(ground, out_, inside(f, shape, size));
     }

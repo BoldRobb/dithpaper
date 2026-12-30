@@ -53,6 +53,23 @@ Made by `dithpaper --reference`; change `crates/core/src/controls.rs`, not this 
 | `waves.from` | They come from | A point, Left, Right, Below, Above | A point |
 | `waves.x` | Point, sideways | -1 to 1 | 0 |
 | `waves.y` | Point, up and down | -1 to 1 | 0 |
+| `waves.bend` | Bends the picture | 0 to 1 | 0 |
+| `waves.tint` | Colour of their own | 0 to 1 | 0 |
+| `waves.colour` | Colour of the waves | `"#rrggbb"` | `#4fd8ff` |
+
+### Shape of the waves
+
+| Key | What it does | Values | Default |
+|---|---|---|---|
+| `waves.form` | Outline | Round, Peaks, Petals, Corners, Torn | Round |
+| `waves.points` | How many | 3 to 32 | 8 |
+| `waves.depth` | How pointed | 0 to 1 | 0.5 |
+| `waves.turn` | Turned | -0.5 to 0.5 | 0 |
+| `waves.twist` | Twisted | -1 to 1 | 0 |
+| `waves.spin` | Turns with the music | -1 to 1 | 0 |
+| `waves.line` | Thin lines | 0 to 1 | 0 |
+| `waves.rings` | Waves for each beat | 1 to 6 | 1 |
+| `waves.gap` | Space between them | 0.02 to 0.3 | 0.08 |
 
 ### Pulse
 
@@ -74,12 +91,19 @@ Made by `dithpaper --reference`; change `crates/core/src/controls.rs`, not this 
 
 | Key | What it does | Values | Default |
 |---|---|---|---|
-| `bars.edge` | Edge | Below, Above, Left, Right, Above and below | Below |
-| `bars.count` | Bars | 8 to 64 | 48 |
+| `bars.style` | Drawn as | Bars, Peaks, Hills, Line, Blocks | Bars |
+| `bars.edge` | Edge | Below, Above, Left, Right, Above and below, Around a point | Below |
+| `bars.radius` | Size of the ring | 0 to 0.5 | 0.2 |
+| `bars.x` | Point, sideways | -1 to 1 | 0 |
+| `bars.y` | Point, up and down | -1 to 1 | 0 |
+| `bars.spin` | Turns with the music | -1 to 1 | 0 |
+| `bars.count` | How many | 4 to 128 | 48 |
 | `bars.height` | Height | 0.02 to 0.6 | 0.22 |
 | `bars.gap` | Space between | 0 to 0.8 | 0.3 |
 | `bars.strength` | Strength | 0 to 1 | 0.8 |
 | `bars.mirror` | Bass in the middle | `true`, `false` | true |
+| `bars.own` | Colour of its own | `true`, `false` | false |
+| `bars.colour` | Colour of the equaliser | `"#rrggbb"` | `#ff7ac0` |
 
 ### Movement
 
@@ -123,6 +147,7 @@ Made by `dithpaper --reference`; change `crates/core/src/controls.rs`, not this 
 
 | Key | What it does | Values | Default |
 |---|---|---|---|
-| `language` | Language | As in Windows, English, Español | As in Windows |
+| `accent` | Accent | `"#rrggbb"`, `"windows"`, or nothing for violet | violet |
 | `theme` | Theme | As in Windows, Dark, Light | As in Windows |
+| `language` | Language | As in Windows, English, Español | As in Windows |
 | `one_for_all` | The same wallpaper on every screen | `true`, `false` | true |

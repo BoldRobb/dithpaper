@@ -38,6 +38,11 @@ struct Now {
     water: [f32; 4],
     bars: [f32; 4],
     bars2: [f32; 4],
+    ring: [f32; 4],
+    front: [f32; 4],
+    crest: [f32; 4],
+    tint: [f32; 4],
+    bars_ink: [f32; 4],
     heard: [f32; 4],
     ink: [[f32; 4]; 8],
 }
@@ -73,6 +78,8 @@ pub struct Canvas {
     cells: Option<(Texture, ID3D11RenderTargetView)>,
     phase: f32,
     swell: f32,
+    /// Turns of the waves and of the equaliser.
+    turned: (f32, f32),
     last: Option<Instant>,
 }
 
@@ -211,6 +218,8 @@ impl Gpu {
         let go = drift.max((loud * 4.0).min(1.0));
         c.phase += dt * w.motion.speed * (go + loud * w.motion.push * 4.0);
         c.swell += dt * w.water.speed * (go + loud * w.motion.push);
+        let turn = |t: f32, spin: f32| (t + dt * spin * 0.25 * (go + loud * 2.0)) % 2.0;
+        c.turned = (turn(c.turned.0, w.waves.spin), turn(c.turned.1, w.bars.spin));
         let Some((cells, cells_to)) = &c.cells else { return Ok(()) };
 
         let l = &w.look;
@@ -219,6 +228,8 @@ impl Gpu {
         let pic = m.texture().unwrap_or(&self.blank);
         let scene = if let Source::Scene(s) = w.source { s as i32 as f32 } else { 0.0 };
         let on = |b: bool| if b { 1.0 } else { 0.0 };
+        let with = |c: dithpaper_core::wallpaper::Ink, a: f32| [c.0.r, c.0.g, c.0.b, a];
+        let (v, b) = (&w.waves, &w.bars);
         let mut n = Now {
             grid: [width as f32 / cell, height as f32 / cell, cell, 0.0],
             source: [pic.w as f32, pic.h as f32, scene, l.soften],
@@ -232,7 +243,12 @@ impl Gpu {
             pulse: [0.0, 0.0, 0.0, l.letters.chars().count() as f32],
             water: [if w.water.on { w.water.amount } else { 0.0 }, w.water.scale, c.swell, drift * 0.35],
             bars: [w.bars.edge.index() as f32, w.bars.count.round(), w.bars.height, w.bars.gap],
-            bars2: [if w.bars.on { w.bars.strength } else { 0.0 }, on(w.bars.mirror), 0.0, 0.0],
+            bars2: [if b.on { b.strength } else { 0.0 }, on(b.mirror), b.style.index() as f32, on(b.own)],
+            ring: [b.radius, b.x, b.y, c.turned.1],
+            front: [v.form.index() as f32, v.points.round(), v.depth, v.turn + c.turned.0],
+            crest: [v.twist, v.line, v.rings.round(), v.gap],
+            tint: with(v.colour, if v.on { v.tint } else { 0.0 }),
+            bars_ink: with(b.colour, if v.on { v.bend } else { 0.0 }),
             heard: heard.now,
             ink: [[0.0; 4]; 8],
         };

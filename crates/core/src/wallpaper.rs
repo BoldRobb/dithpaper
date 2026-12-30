@@ -1,7 +1,7 @@
 //! What a wallpaper is: where its picture comes from, how it is turned into dots, and what music does to it.
 //! Each one is a small file that can be read, changed by hand and given to somebody else.
 use serde::{Deserialize, Serialize};
-use smooth_shapes::color::Color;
+use smooth_shapes::color::{rgb, Color};
 
 /// Something chosen from a short list.
 pub trait Choice: Copy + PartialEq + 'static {
@@ -58,7 +58,15 @@ choice!(
     From { Centre = "A point", Left = "Left", Right = "Right", Bottom = "Below", Top = "Above" }
 );
 choice!(
-    Edge { Bottom = "Below", Top = "Above", Left = "Left", Right = "Right", Both = "Above and below" }
+    Edge { Bottom = "Below", Top = "Above", Left = "Left", Right = "Right", Both = "Above and below", Ring = "Around a point" }
+);
+choice!(
+    /// The outline of a wave. The order is the one the shader knows, here and in `Style`.
+    Front { Round = "Round", Peaks = "Peaks", Petals = "Petals", Corners = "Corners", Torn = "Torn" }
+);
+choice!(
+    /// How the equaliser is drawn.
+    Style { Bars = "Bars", Peaks = "Peaks", Hills = "Hills", Line = "Line", Blocks = "Blocks" }
 );
 choice!(
     /// What happens while nothing plays.
@@ -166,7 +174,7 @@ impl<'de> Deserialize<'de> for Ink {
     }
 }
 pub fn inks(hex: &[u32]) -> Vec<Ink> {
-    hex.iter().map(|h| Ink(smooth_shapes::color::rgb(*h))).collect()
+    hex.iter().map(|h| Ink(rgb(*h))).collect()
 }
 /// The shader has room for so many.
 pub const MOST_INKS: usize = 8;
@@ -245,10 +253,49 @@ pub struct Waves {
     pub from: From,
     pub x: f32,
     pub y: f32,
+    /// How much a wave pushes the picture aside.
+    pub bend: f32,
+    /// How much of `colour` it leaves on the dots it passes.
+    pub tint: f32,
+    pub colour: Ink,
+    pub form: Front,
+    /// How many peaks, petals or corners, and how far they stick out.
+    pub points: f32,
+    pub depth: f32,
+    /// Part of a whole turn, and turns in four seconds while music plays.
+    pub turn: f32,
+    pub spin: f32,
+    pub twist: f32,
+    /// From a broad swell to a thin line.
+    pub line: f32,
+    /// One beat sends out so many, that far apart.
+    pub rings: f32,
+    pub gap: f32,
 }
 impl Default for Waves {
     fn default() -> Self {
-        Waves { on: true, amount: 0.6, width: 0.3, speed: 0.9, reach: 0.6, from: From::Centre, x: 0.0, y: 0.0 }
+        Waves {
+            on: true,
+            amount: 0.6,
+            width: 0.3,
+            speed: 0.9,
+            reach: 0.6,
+            from: From::Centre,
+            x: 0.0,
+            y: 0.0,
+            bend: 0.0,
+            tint: 0.0,
+            colour: Ink(rgb(0x4fd8ff)),
+            form: Front::Round,
+            points: 8.0,
+            depth: 0.5,
+            turn: 0.0,
+            spin: 0.0,
+            twist: 0.0,
+            line: 0.0,
+            rings: 1.0,
+            gap: 0.08,
+        }
     }
 }
 
@@ -289,16 +336,40 @@ impl Default for Water {
 pub struct Bars {
     pub on: bool,
     pub edge: Edge,
+    pub style: Style,
     pub count: f32,
     pub height: f32,
     pub gap: f32,
     pub strength: f32,
     /// Bass in the middle, the same on both sides.
     pub mirror: bool,
+    /// For `Edge::Ring`.
+    pub radius: f32,
+    pub x: f32,
+    pub y: f32,
+    pub spin: f32,
+    /// In `colour`, and not in the lightest of the palette.
+    pub own: bool,
+    pub colour: Ink,
 }
 impl Default for Bars {
     fn default() -> Self {
-        Bars { on: false, edge: Edge::Bottom, count: 48.0, height: 0.22, gap: 0.3, strength: 0.8, mirror: true }
+        Bars {
+            on: false,
+            edge: Edge::Bottom,
+            style: Style::Bars,
+            count: 48.0,
+            height: 0.22,
+            gap: 0.3,
+            strength: 0.8,
+            mirror: true,
+            radius: 0.2,
+            x: 0.0,
+            y: 0.0,
+            spin: 0.0,
+            own: false,
+            colour: Ink(rgb(0xff7ac0)),
+        }
     }
 }
 

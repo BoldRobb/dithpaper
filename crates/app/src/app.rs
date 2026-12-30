@@ -38,6 +38,8 @@ enum Answer {
     Import(Vec<PathBuf>),
     Change(Vec<PathBuf>),
     Said(String),
+    /// What is under the pointer while a colour is taken from the screen, `None` when somebody thinks better of it.
+    Picked(Option<Color>),
 }
 
 struct App {
@@ -55,6 +57,8 @@ struct App {
     pointer: (f32, f32),
     visible: bool,
     answers: (Sender<Answer>, Receiver<Answer>),
+    /// The colour before one was taken from the screen, and what the accent was called.
+    before: (Color, String),
     quit: bool,
 }
 
@@ -111,6 +115,7 @@ pub fn run(quiet: bool) -> Result<()> {
         pointer: (-1.0, -1.0),
         visible: true,
         answers: channel(),
+        before: (ACCENT, String::new()),
         quit: false,
     };
     app.tune();
@@ -214,7 +219,7 @@ impl App {
     }
     /// Windows or somebody here has chosen dark or light.
     fn paint_anew(&mut self) {
-        self.st.pal = Palette::new(self.dark(), ACCENT, 0.7);
+        self.st.pal = Palette::new(self.dark(), accent(&self.st.cfg.accent), 0.7);
         self.st.calm = !util::animations();
         self.st.stale = true;
         if let Some(w) = &self.win {
@@ -326,7 +331,7 @@ impl App {
                     if matches!(a, Act::Slide(_) | Act::Shade | Act::Hue) {
                         match &a {
                             Act::Slide(p) => self.mark(*p),
-                            _ => self.st.mark(),
+                            _ => self.mark_ink(),
                         }
                         self.drag(&a);
                     }
@@ -424,7 +429,7 @@ impl App {
     fn configured(&mut self) {
         self.changed = Some(Instant::now());
         let (new, old) = (&self.st.cfg, &self.saved);
-        let (language, theme, one) = (new.language != old.language, new.theme != old.theme, new.one_for_all != old.one_for_all);
+        let (language, theme, one) = (new.language != old.language, (new.theme, &new.accent) != (old.theme, &old.accent), new.one_for_all != old.one_for_all);
         if language {
             lang::choose(new.language, &util::language());
         }
@@ -491,14 +496,42 @@ impl App {
             _ => {}
         }
     }
-    fn ink(&mut self, at: usize, c: Color) {
-        if let Some(e) = &mut self.st.edit {
-            if let Some(i) = e.w.look.palette.get_mut(at) {
-                *i = Ink(c);
-                e.changed = Some(Instant::now());
+    fn ink(&mut self, at: Tint, c: Color) {
+        match at {
+            Tint::Palette(at) => {
+                if let Some(e) = &mut self.st.edit {
+                    if let Some(i) = e.w.look.palette.get_mut(at) {
+                        *i = Ink(c);
+                        e.changed = Some(Instant::now());
+                    }
+                }
+                self.edited();
+            }
+            Tint::Setting(p) => self.set(p, Value::Ink(c)),
+            Tint::Accent => {
+                self.st.cfg.accent = c.hex();
+                self.configured();
             }
         }
-        self.edited();
+    }
+    /// The colour of the program is no part of the wallpaper in the editor, and cannot be undone there.
+    fn mark_ink(&mut self) {
+        if !matches!(self.st.popup, Some(Popup::Ink { at: Tint::Accent, .. })) {
+            self.st.mark();
+        }
+    }
+    fn picked(&mut self, c: Option<Color>) {
+        let Some(Popup::Ink { at, hsv, .. }) = &mut self.st.popup else { return };
+        let shown = c.unwrap_or(self.before.0);
+        *hsv = to_hsv(shown, hsv[0]);
+        let at = *at;
+        self.ink(at, shown);
+        if (at, c) == (Tint::Accent, None) {
+            // It may have been that of Windows, or none.
+            self.st.cfg.accent = self.before.1.clone();
+            self.configured();
+        }
+        self.st.stale = true;
     }
     /// Change the wallpaper in the editor, so that it can be undone.
     fn change(&mut self, f: impl FnOnce(&mut dithpaper_core::wallpaper::Wallpaper)) {
@@ -567,11 +600,33 @@ impl App {
                 self.mark(p);
                 self.set(p, Value::Index(i));
             }
-            Act::Ink(i) => {
-                let c = self.st.edit.as_ref().and_then(|e| e.w.look.palette.get(i)).map_or(Color::WHITE, |c| c.0);
-                if let Some(s) = self.st.spots.iter().find(|s| s.act == Act::Ink(i)) {
-                    self.st.popup = Some(Popup::Ink { at: i, near: s.r, hsv: to_hsv(c, 0.75) });
+            Act::Ink(at) => {
+                let c = match at {
+                    Tint::Palette(i) => self.st.edit.as_ref().and_then(|e| e.w.look.palette.get(i)).map_or(Color::WHITE, |c| c.0),
+                    Tint::Setting(p) => match self.st.view(p) {
+                        Some(View::Ink(c)) => c,
+                        _ => return,
+                    },
+                    Tint::Accent => Color::parse(&self.st.cfg.accent).unwrap_or(accent(&self.st.cfg.accent)),
+                };
+                if let Some(s) = self.st.spots.iter().find(|s| s.act == Act::Ink(at)) {
+                    self.st.popup = Some(Popup::Ink { at, near: s.r, hsv: to_hsv(c, 0.75) });
                 }
+            }
+            Act::Accent(name) => {
+                self.st.cfg.accent = name.into();
+                self.configured();
+            }
+            Act::Dropper => {
+                let Some(Popup::Ink { hsv, .. }) = &self.st.popup else { return };
+                self.before = (from_hsv(*hsv), self.st.cfg.accent.clone());
+                self.mark_ink();
+                self.st.say(tr("Click on a colour anywhere. Esc goes back."));
+                let (owner, send) = (self.owner.0 as isize, self.answers.0.clone());
+                crate::dropper::start(move |c| {
+                    let _ = send.send(Answer::Picked(c));
+                    wake(owner);
+                });
             }
             Act::InkAdd => self.change(|w| {
                 // Between the two lightest, so that the picture keeps its look.
@@ -727,6 +782,7 @@ impl App {
                 }
             }
             Answer::Said(t) => self.st.say(t),
+            Answer::Picked(c) => self.picked(c),
         }
     }
     fn import(&mut self, files: Vec<PathBuf>) {
@@ -906,7 +962,7 @@ impl App {
                 if let (Some(c), Some(Popup::Ink { at, hsv, .. })) = (Color::parse(&f.text), &mut self.st.popup) {
                     *hsv = to_hsv(c, hsv[0]);
                     let at = *at;
-                    self.st.mark();
+                    self.mark_ink();
                     self.ink(at, c);
                 }
             }

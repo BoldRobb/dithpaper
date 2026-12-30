@@ -34,6 +34,7 @@ pub mod g {
     pub const MAXIMIZE: char = '\u{E922}';
     pub const RESTORE: char = '\u{E923}';
     pub const CLOSE: char = '\u{E8BB}';
+    pub const DROPPER: char = '\u{EF3C}';
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -219,7 +220,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         }
     }
 
-    /// One section of settings as a card. Returns how high it is.
+    /// One section of settings as a card. Returns how much room it takes, which is none when nothing in it matters now.
     pub fn section(&mut self, table: Table, i: usize, x: f32, y: f32, w: f32) -> f32 {
         const PAD: f32 = 16.0;
         let (title, switched) = match table {
@@ -235,11 +236,15 @@ impl<'a, 'p> Ui<'a, 'p> {
             }
             Table::Settings => self.st.settings[i].controls.iter().enumerate().filter(|(_, c)| on && (c.when)(&self.st.cfg)).map(|(n, c)| (n, c.label)).collect(),
         };
+        if shown.is_empty() && !switched {
+            return 0.0;
+        }
+        const AFTER: f32 = 12.0;
         let heights: Vec<f32> = shown.iter().map(|(n, _)| self.row_height(place(*n), w - 2.0 * PAD)).collect();
         let h = 48.0 + heights.iter().sum::<f32>() + if shown.is_empty() { 0.0 } else { 8.0 };
         let r = rect(x, y, w, h);
         if !self.p.sees(r) {
-            return h;
+            return h + AFTER;
         }
         self.card(r, 14.0);
         self.text(tr_static(title), rect(x + PAD, y, w - 80.0, 48.0), 14.5, 700, self.c.text);
@@ -253,12 +258,12 @@ impl<'a, 'p> Ui<'a, 'p> {
             self.row(place(n), tr_static(label), rect(x + PAD, at, w - 2.0 * PAD, h));
             at += h;
         }
-        h
+        h + AFTER
     }
     fn row_height(&self, p: Place, w: f32) -> f32 {
         match self.st.view(p) {
             Some(View::Slider { .. }) => 46.0,
-            Some(View::Text(_)) => 64.0,
+            Some(View::Text(_) | View::Accent) => 64.0,
             Some(View::Inks) => {
                 let each = 34.0 + 8.0;
                 let rows = (dithpaper_core::gallery::PALETTES.len() as f32 / (w / each).floor().max(1.0)).ceil();
@@ -303,6 +308,62 @@ impl<'a, 'p> Ui<'a, 'p> {
                 self.field(rect(r.x, r.y + 25.0, r.w, 32.0), FieldId::Setting(p), &t, 14.0, 400);
             }
             View::Inks => self.inks(label, r),
+            View::Ink(c) => {
+                self.text(label, rect(r.x, r.y, r.w - 60.0, r.h), 13.0, 400, dim);
+                self.ink(rect(r.right() - 44.0, r.cy() - 14.0, 44.0, 28.0), c, Tint::Setting(p));
+            }
+            View::Accent => self.accents(label, r),
+        }
+    }
+    /// A colour that opens the picker.
+    fn ink(&mut self, s: Rect, c: Color, at: Tint) {
+        let act = Act::Ink(at);
+        let k = self.glow(&act);
+        self.p.fill(s, 9.0, c);
+        let open = matches!(self.st.popup, Some(Popup::Ink { at: a, .. }) if a == at);
+        self.p.stroke(s, 9.0, if open { 2.0 } else { 1.0 }, if open { self.c.accent } else { self.c.text.alpha(0.18 + 0.4 * k) });
+        self.focus(s, 9.0, &act);
+        self.spot_tip(s, act, Some(tr("Change this colour")));
+    }
+    /// The colours of the program in a row, as in Smooth, and at the end one of your own.
+    fn accents(&mut self, label: &str, r: Rect) {
+        const EACH: f32 = 34.0;
+        self.text(label, rect(r.x, r.y, r.w, 24.0), 13.0, 400, self.c.dim);
+        let now = self.st.cfg.accent.clone();
+        let y = r.y + 42.0;
+        let circle = |u: &mut Self, i: usize, act: Act, on: bool, tip: &'static str| {
+            let s = rect(r.x + i as f32 * EACH, y - 15.0, 30.0, 30.0);
+            let k = u.glow(&act);
+            if on || k > 0.0 {
+                u.p.stroke(s.inset(1.0, 1.0), 14.0, 2.0, u.c.text.alpha(if on { 0.95 } else { 0.35 * k }));
+            }
+            u.focus(s.inset(1.0, 1.0), 14.0, &act);
+            u.spot_tip(s, act, Some(tip));
+            s.cx()
+        };
+        for (i, name) in ACCENTS.iter().enumerate() {
+            let tip = match *name {
+                "" => tr("Violet"),
+                "windows" => tr("As in Windows"),
+                n => n,
+            };
+            let x = circle(self, i, Act::Accent(name), now == *name, tip);
+            self.p.circle(x, y, 10.5, accent(name));
+            if *name == "#ffffff" {
+                self.p.stroke(rect(x - 10.5, y - 10.5, 21.0, 21.0), 10.5, 1.0, self.c.faint);
+            }
+            if *name == "windows" {
+                self.text_to("W", rect(x - 10.5, y - 10.5, 21.0, 21.0), 11.0, 600, smooth_shapes::color::rgb(0x101014), Align::Center);
+            }
+        }
+        let own = !ACCENTS.contains(&now.as_str());
+        let x = circle(self, ACCENTS.len(), Act::Ink(Tint::Accent), own, tr("Another colour"));
+        let stops: Vec<(f32, Color)> = (0..=6).map(|i| (i as f32 / 6.0, from_hsv([i as f32 / 6.0, 0.75, 1.0]))).collect();
+        self.p.fill_gradient(rect(x - 10.5, y - 10.5, 21.0, 21.0), 10.5, &stops, true);
+        if own {
+            self.p.circle(x, y, 6.5, accent(&now));
+        } else {
+            self.p.icon(g::ADD, rect(x - 10.5, y - 10.5, 21.0, 21.0), 11.0, smooth_shapes::color::rgb(0x101014));
         }
     }
     fn inks(&mut self, label: &str, r: Rect) {
@@ -313,14 +374,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let n = all.len() + more as usize;
         let w = ((r.w + 6.0) / n as f32 - 6.0).min(44.0);
         for (i, c) in all.iter().enumerate() {
-            let s = rect(r.x + i as f32 * (w + 6.0), r.y + 27.0, w, 32.0);
-            let act = Act::Ink(i);
-            let k = self.glow(&act);
-            self.p.fill(s, 9.0, *c);
-            let open = matches!(self.st.popup, Some(Popup::Ink { at, .. }) if at == i);
-            self.p.stroke(s, 9.0, if open { 2.0 } else { 1.0 }, if open { self.c.accent } else { self.c.text.alpha(0.18 + 0.4 * k) });
-            self.focus(s, 9.0, &act);
-            self.spot_tip(s, act, Some(tr("Change this colour")));
+            self.ink(rect(r.x + i as f32 * (w + 6.0), r.y + 27.0, w, 32.0), *c, Tint::Palette(i));
         }
         if more {
             let s = rect(r.x + all.len() as f32 * (w + 6.0), r.y + 27.0, w, 32.0);

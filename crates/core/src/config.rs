@@ -2,6 +2,7 @@
 use crate::choice;
 use crate::controls::{settings, Kind};
 use serde::{Deserialize, Serialize};
+use smooth_shapes::color::Color;
 use std::collections::BTreeMap;
 
 choice!(
@@ -34,6 +35,8 @@ pub struct Config {
     pub shuffle_favourites: bool,
     pub language: Language,
     pub theme: Theme,
+    /// `#rrggbb`, `windows`, or empty for the violet of the program.
+    pub accent: String,
     pub one_for_all: bool,
     /// The wallpaper of every screen that has none of its own.
     pub wallpaper: String,
@@ -59,6 +62,7 @@ impl Default for Config {
             shuffle_favourites: false,
             language: Language::System,
             theme: Theme::System,
+            accent: String::new(),
             one_for_all: true,
             wallpaper: crate::gallery::FIRST.into(),
             favourites: vec![],
@@ -77,6 +81,9 @@ impl Config {
                 let v = get(&c);
                 set(&mut c, if v.is_finite() { v.clamp(min, max) } else { min });
             }
+        }
+        if c.accent != "windows" && Color::parse(&c.accent).is_none() {
+            c.accent.clear();
         }
         Ok(c)
     }
@@ -123,6 +130,12 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn an_accent_is_a_colour_or_none() {
+        for (there, read) in [("red", ""), ("windows", "windows"), ("#7aa2f7", "#7aa2f7"), ("", "")] {
+            assert_eq!(Config::read(&format!("accent = \"{there}\"")).unwrap().accent, read);
+        }
+    }
     #[test]
     fn settings_survive_their_file() {
         let mut c = Config { one_for_all: false, theme: Theme::Light, ..Default::default() };

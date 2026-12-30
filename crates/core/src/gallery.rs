@@ -46,6 +46,28 @@ pub fn all() -> Vec<(&'static str, Wallpaper)> {
         ("well", colour("Well", Scene::Well, 3.0, 4.0, |w| w.waves.y = -0.2)),
         ("relief", colour("Relief", Scene::Relief, 3.0, 5.0, |w| w.look.glow = 0.2)),
         (
+            "shock-wave",
+            new("Shock wave", Scene::Haze, &[0x04030a, 0x150a30, 0x35186b, 0x6a3ab4], |w| {
+                w.look.cell = 3.0;
+                (w.waves.form, w.waves.points, w.waves.depth, w.waves.spin) = (Front::Peaks, 9.0, 0.8, 0.2);
+                (w.waves.line, w.waves.rings, w.waves.gap) = (0.5, 2.0, 0.1);
+                (w.waves.amount, w.waves.reach) = (1.0, 0.9);
+                (w.waves.tint, w.waves.colour) = (0.9, inks(&[0x4fe0ff])[0]);
+            }),
+        ),
+        (
+            "corona",
+            new("Corona", Scene::Eclipse, &[0x060304, 0x4a1410, 0xe0602a, 0xffe2b0], |w| {
+                w.look.cell = 3.0;
+                w.look.glow = 0.3;
+                w.waves.on = false;
+                w.bars.on = true;
+                (w.bars.edge, w.bars.style, w.bars.count, w.bars.gap) = (Edge::Ring, Style::Peaks, 72.0, 0.1);
+                (w.bars.height, w.bars.radius, w.bars.spin) = (0.24, 0.24, 0.1);
+                (w.bars.own, w.bars.colour) = (true, inks(&[0xffa63d])[0]);
+            }),
+        ),
+        (
             "event-horizon",
             new("Event horizon", Scene::BlackHole, &[0x050208, 0x4a1238, 0xd8452e, 0xffd9a0], |w| {
                 w.look.cell = 3.0;

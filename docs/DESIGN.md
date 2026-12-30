@@ -39,7 +39,7 @@ million times. The smaller sizes of the first picture are also what the glow is 
 output is enough. `cargo run -p dithpaper-platform --example listen -- players` shows what it makes of your computer.
 
 **Waves** are not simulated. `Heard::past` keeps what was heard in the last four seconds, and a point shows what was heard as long ago as a wave needs to get there.
-So the music itself runs over the picture, and nothing has to be kept for each wave.
+So the music itself runs over the picture, and nothing has to be kept for each wave. An outline only changes how far away a point is (`away` in the shader): where a peak is, the way is shorter.
 
 **Loudness** is measured against the loudest moments of the last seconds in each band, as in Smooth. What moves the picture is mostly what *stands out* from the last
 second: music as it is sold today is loud all the time, and everything would be lit all the time.

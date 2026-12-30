@@ -17,12 +17,12 @@ It is one native program written in Rust. No browser engine, no background servi
 
 | | |
 |---|---|
-| **Waves** | the sound runs over the picture from a point or an edge, and dots gather where it passes |
+| **Waves** | the sound runs over the picture from a point or an edge, and dots gather where it passes; as rings, peaks, petals, corners or torn, thin or broad, twisted, turning, and in a colour of their own |
 | **Pulse** | bass lights up what is light, treble lets single dots go |
 | **Water** | the picture itself bends |
-| **Equaliser** | bars made of dots along an edge |
+| **Equaliser** | bars, peaks, hills, a line or blocks, along an edge or around a point |
 
-**A gallery** of 32 wallpapers, drawn live by the graphics card: half of them glow in colours of their own, the others are scenes in a palette you can change. Point at one and it dances, even without music. Every monitor can have its own.
+**A gallery** of 34 wallpapers, drawn live by the graphics card: half of them glow in colours of their own, the others are scenes in a palette you can change. Point at one and it dances, even without music. Every monitor can have its own.
 
 **It hears what you want it to.** By default only players count, the ones Windows shows with buttons to pause and skip: a game or a call does not move the wallpaper. *Settings → Programs* lists everything that has
 sound, with a switch for each. Or let everything count.

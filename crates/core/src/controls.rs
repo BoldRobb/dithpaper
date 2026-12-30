@@ -27,6 +27,13 @@ pub enum Kind<T: 'static> {
     },
     /// The colours of a wallpaper; drawn in a way of its own.
     Inks,
+    /// A single one.
+    Ink {
+        get: fn(&T) -> Ink,
+        set: fn(&mut T, Ink),
+    },
+    /// The colour of the program; a row of its own as well.
+    Accent,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
@@ -95,10 +102,18 @@ macro_rules! switch {
     };
 }
 
+macro_rules! ink {
+    ($key:literal, $label:literal, $($f:ident).+, $when:expr) => {
+        Control { key: $key, label: $label, when: $when, kind: Kind::Ink { get: |t| t.$($f).+, set: |t, v| t.$($f).+ = v } }
+    };
+}
+
 /// The page of one wallpaper.
 pub fn editor() -> Vec<Section<Wallpaper>> {
     let file = |w: &Wallpaper| w.source.kind() != crate::wallpaper::Kind::Scene;
     let moving = |w: &Wallpaper| matches!(w.source.kind(), crate::wallpaper::Kind::Gif | crate::wallpaper::Kind::Video);
+    let shaped = |w: &Wallpaper| w.waves.on && w.waves.form != Front::Round;
+    let ring = |w: &Wallpaper| w.bars.edge == Edge::Ring;
     vec![
         Section {
             title: "Dots",
@@ -155,6 +170,24 @@ pub fn editor() -> Vec<Section<Wallpaper>> {
                 pick!("waves.from", "They come from", From, waves.from),
                 slider!("waves.x", "Point, sideways", -1.0, 1.0, 0.01, Signed, waves.x, |w| w.waves.from == From::Centre),
                 slider!("waves.y", "Point, up and down", -1.0, 1.0, 0.01, Signed, waves.y, |w| w.waves.from == From::Centre),
+                slider!("waves.bend", "Bends the picture", 0.0, 1.0, 0.01, Percent, waves.bend),
+                slider!("waves.tint", "Colour of their own", 0.0, 1.0, 0.01, Percent, waves.tint),
+                ink!("waves.colour", "Colour of the waves", waves.colour, |w| w.waves.tint > 0.0),
+            ],
+        },
+        Section {
+            title: "Shape of the waves",
+            switch: None,
+            controls: vec![
+                pick!("waves.form", "Outline", Front, waves.form, |w| w.waves.on),
+                slider!("waves.points", "How many", 3.0, 32.0, 1.0, Count, waves.points, shaped),
+                slider!("waves.depth", "How pointed", 0.0, 1.0, 0.01, Percent, waves.depth, shaped),
+                slider!("waves.turn", "Turned", -0.5, 0.5, 0.01, Signed, waves.turn, shaped),
+                slider!("waves.twist", "Twisted", -1.0, 1.0, 0.01, Signed, waves.twist, shaped),
+                slider!("waves.spin", "Turns with the music", -1.0, 1.0, 0.01, Signed, waves.spin, shaped),
+                slider!("waves.line", "Thin lines", 0.0, 1.0, 0.01, Percent, waves.line, |w| w.waves.on),
+                slider!("waves.rings", "Waves for each beat", 1.0, 6.0, 1.0, Count, waves.rings, |w| w.waves.on),
+                slider!("waves.gap", "Space between them", 0.02, 0.3, 0.01, Percent, waves.gap, |w| w.waves.on && w.waves.rings > 1.0),
             ],
         },
         Section {
@@ -179,12 +212,19 @@ pub fn editor() -> Vec<Section<Wallpaper>> {
             title: "Equaliser",
             switch: Some((|w| w.bars.on, |w, v| w.bars.on = v)),
             controls: vec![
+                pick!("bars.style", "Drawn as", Style, bars.style),
                 pick!("bars.edge", "Edge", Edge, bars.edge),
-                slider!("bars.count", "Bars", 8.0, 64.0, 1.0, Count, bars.count),
+                slider!("bars.radius", "Size of the ring", 0.0, 0.5, 0.01, Percent, bars.radius, ring),
+                slider!("bars.x", "Point, sideways", -1.0, 1.0, 0.01, Signed, bars.x, ring),
+                slider!("bars.y", "Point, up and down", -1.0, 1.0, 0.01, Signed, bars.y, ring),
+                slider!("bars.spin", "Turns with the music", -1.0, 1.0, 0.01, Signed, bars.spin, ring),
+                slider!("bars.count", "How many", 4.0, 128.0, 1.0, Count, bars.count, |w| !matches!(w.bars.style, Style::Hills | Style::Line)),
                 slider!("bars.height", "Height", 0.02, 0.6, 0.01, Percent, bars.height),
-                slider!("bars.gap", "Space between", 0.0, 0.8, 0.01, Percent, bars.gap),
+                slider!("bars.gap", "Space between", 0.0, 0.8, 0.01, Percent, bars.gap, |w| !matches!(w.bars.style, Style::Hills | Style::Line)),
                 slider!("bars.strength", "Strength", 0.0, 1.0, 0.01, Percent, bars.strength),
                 switch!("bars.mirror", "Bass in the middle", bars.mirror),
+                switch!("bars.own", "Colour of its own", bars.own),
+                ink!("bars.colour", "Colour of the equaliser", bars.colour, |w| w.bars.own),
             ],
         },
         Section {
@@ -231,7 +271,12 @@ pub fn settings() -> Vec<Section<Config>> {
         Section {
             title: "Program",
             switch: None,
-            controls: vec![pick!("language", "Language", Language, language), pick!("theme", "Theme", Theme, theme), switch!("one_for_all", "The same wallpaper on every screen", one_for_all)],
+            controls: vec![
+                Control { key: "accent", label: "Accent", when: |_| true, kind: Kind::Accent },
+                pick!("theme", "Theme", Theme, theme),
+                pick!("language", "Language", Language, language),
+                switch!("one_for_all", "The same wallpaper on every screen", one_for_all),
+            ],
         },
     ]
 }
@@ -248,6 +293,8 @@ pub fn reference() -> String {
                     Kind::Switch { get, .. } => ("`true`, `false`".into(), get(fresh).to_string()),
                     Kind::Text { get, .. } => ("text".into(), format!("`{}`", get(fresh))),
                     Kind::Inks => (format!("2 to {MOST_INKS} colours, `\"#rrggbb\"`"), "three violets".into()),
+                    Kind::Ink { get, .. } => ("`\"#rrggbb\"`".into(), format!("`{}`", get(fresh).0.hex())),
+                    Kind::Accent => ("`\"#rrggbb\"`, `\"windows\"`, or nothing for violet".into(), "violet".into()),
                 };
                 out.push_str(&format!("| `{}` | {} | {values} | {usual} |\n", c.key, c.label));
             }

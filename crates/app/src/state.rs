@@ -4,10 +4,10 @@ use dithpaper_core::controls::{editor, settings, Kind, OnOff, Section, Unit};
 use dithpaper_core::hear::Program;
 use dithpaper_core::library::Library;
 use dithpaper_core::sound::Heard;
-use dithpaper_core::wallpaper::{Source, Wallpaper};
+use dithpaper_core::wallpaper::{Ink, Source, Wallpaper};
 use dithpaper_platform::screens::Screen;
 use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{rgb, Color, Palette};
+use smooth_shapes::color::{readable, rgb, Color, Palette};
 use smooth_shapes::Rect;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -43,6 +43,15 @@ pub struct Place {
 }
 pub const SWITCH: usize = usize::MAX;
 
+/// What a colour is picked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tint {
+    Palette(usize),
+    Setting(Place),
+    /// The colour of the program.
+    Accent,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldId {
     Name,
@@ -70,7 +79,12 @@ pub enum Act {
     /// Open the list of a setting.
     Open(Place),
     Choose(Place, usize),
-    Ink(usize),
+    /// Open the colour picker.
+    Ink(Tint),
+    /// Take one of the ready colours for the program.
+    Accent(&'static str),
+    /// Take a colour from anywhere on the screen.
+    Dropper,
     InkAdd,
     InkRemove(usize),
     /// The field and the strip of the colour picker.
@@ -116,7 +130,7 @@ pub enum Popup {
     /// The list of a setting, below its button.
     List(Place, Rect),
     /// The picker for one colour: hue, saturation and value are kept, because black has none of its own.
-    Ink { at: usize, near: Rect, hsv: [f32; 3] },
+    Ink { at: Tint, near: Rect, hsv: [f32; 3] },
 }
 
 pub struct Field {
@@ -141,8 +155,11 @@ pub enum View<'a> {
     Switch(bool),
     Text(&'a str),
     Inks,
+    Ink(Color),
+    Accent,
 }
 pub enum Value {
+    Ink(Color),
     Number(f32),
     Index(usize),
     On(bool),
@@ -189,8 +206,18 @@ pub struct State {
     pub stale: bool,
 }
 
-/// The colour of the program. It is always the same, whatever the wallpaper looks like.
+/// The colour of the program unless somebody chooses another. It never follows the wallpaper.
 pub const ACCENT: Color = rgb(0xa071ea);
+/// What to choose from: ours, that of Windows, and those Smooth offers.
+pub const ACCENTS: &[&str] = &["", "windows", "#7aa2f7", "#2dd4bf", "#4ade80", "#facc15", "#fb923c", "#fb7185", "#f472b6", "#ffffff"];
+pub fn accent(name: &str) -> Color {
+    match name {
+        "windows" => dithpaper_platform::util::accent().map(rgb).map(readable),
+        n if ACCENTS.contains(&n) => Color::parse(n),
+        n => Color::parse(n).map(readable),
+    }
+    .unwrap_or(ACCENT)
+}
 
 fn view<'a, T>(all: &[Section<T>], t: &'a T, p: Place) -> Option<View<'a>> {
     let s = all.get(p.section)?;
@@ -203,6 +230,8 @@ fn view<'a, T>(all: &[Section<T>], t: &'a T, p: Place) -> Option<View<'a>> {
         Kind::Switch { get, .. } => View::Switch(get(t)),
         Kind::Text { get, .. } => View::Text(get(t)),
         Kind::Inks => View::Inks,
+        Kind::Ink { get, .. } => View::Ink(get(t).0),
+        Kind::Accent => View::Accent,
     })
 }
 fn write<T>(all: &[Section<T>], t: &mut T, p: Place, v: Value) {
@@ -222,6 +251,7 @@ fn write<T>(all: &[Section<T>], t: &mut T, p: Place, v: Value) {
         (Some(Kind::Pick { set, .. }), Value::Index(i)) => set(t, i),
         (Some(Kind::Switch { set, .. }), Value::On(b)) => set(t, b),
         (Some(Kind::Text { set, .. }), Value::Text(s)) => set(t, s),
+        (Some(Kind::Ink { set, .. }), Value::Ink(c)) => set(t, Ink(c)),
         _ => {}
     }
 }

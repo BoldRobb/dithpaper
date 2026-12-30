@@ -269,7 +269,7 @@ fn editor(u: &mut Ui, gpu: &Gpu, pretend: &Heard, body: Rect) {
     u.scrolled(Area::Editor, panel, |u, at| {
         let mut y = at.y;
         for i in 0..u.st.editor.len() {
-            y += u.section(Table::Editor, i, at.x, y, PANEL) + 12.0;
+            y += u.section(Table::Editor, i, at.x, y, PANEL);
         }
         y - at.y + 12.0
     });
@@ -383,7 +383,7 @@ fn settings(u: &mut Ui, body: Rect) {
         let x = at.x + PAD;
         let mut y = at.y;
         for i in 0..u.st.settings.len() {
-            y += u.section(Table::Settings, i, x, y, w) + 12.0;
+            y += u.section(Table::Settings, i, x, y, w);
             // Right below the section about music.
             if i == 0 && u.st.cfg.listen {
                 y += programs(u, x, y, w) + 12.0;
@@ -470,7 +470,7 @@ fn popup(u: &mut Ui, a: Rect) {
         }
         Some(Popup::Ink { at, near, hsv }) => {
             let (at, near, hsv) = (*at, *near, *hsv);
-            let few = u.st.edit.as_ref().is_none_or(|e| e.w.look.palette.len() <= 2);
+            let spare = u.st.edit.as_ref().is_some_and(|e| e.w.look.palette.len() > 2);
             let (w, h) = (260.0, 262.0);
             let y = if near.bottom() + 8.0 + h < a.h - 8.0 { near.bottom() + 8.0 } else { (near.y - 8.0 - h).max(8.0) };
             let r = rect(near.x.min(a.w - w - 12.0), y, w, h);
@@ -489,11 +489,11 @@ fn popup(u: &mut Ui, a: Rect) {
             u.p.circle(l.x + 7.0 + hsv[0] * (l.w - 14.0), l.cy(), 7.0, from_hsv([hsv[0], 1.0, 1.0]));
             u.spot(l.inset(0.0, -5.0), Act::Hue);
             let y = l.bottom() + 16.0;
-            u.field(rect(s.x, y, 110.0, 34.0), FieldId::Hex, &from_hsv(hsv).hex(), 14.0, 600);
-            if !few {
-                let t = tr("Remove");
-                let bw = u.button_width(t, false);
-                u.button(rect(s.right() - bw, y, bw, 34.0), None, t, Look::Normal, Act::InkRemove(at));
+            u.field(rect(s.x, y, 92.0, 34.0), FieldId::Hex, &from_hsv(hsv).hex(), 14.0, 600);
+            u.icon_button(rect(s.x + 97.0, y, 34.0, 34.0), g::DROPPER, Act::Dropper, tr("Take a colour from the screen"));
+            if let (Tint::Palette(i), true) = (at, spare) {
+                let bw = 34.0;
+                u.icon_button(rect(s.right() - bw, y, bw, 34.0), g::DELETE, Act::InkRemove(i), tr("Remove"));
             }
         }
     }
